@@ -7,9 +7,9 @@ import { gEmit } from './Guide';
 const A = `${import.meta.env.BASE_URL}assets/`;
 const T = 16, S = 3;                        // tile size in map pixels, art scale
 export type Tile = [number, number];
-interface Grid { w: number; h: number; walk: string[]; base: number[][]; wallE: Set<number>; wallS: Set<number> }   // base: ground row of the object covering a tile; wallE: thin wall on a tile's right edge
+interface Grid { w: number; h: number; props?: Record<string, [number, number]>; walk: string[]; base: number[][]; wallE: Set<number>; wallS: Set<number> }   // base: ground row of the object covering a tile; wallE: thin wall on a tile's right edge
 // The map file: one label per tile. '#' wall (fixed), 'S' solid, 'T' tall (walk behind it), '.' free floor.
-export interface MapFile { w: number; h: number; labels: string[]; occ: string[]; front: string[]; edges?: [number, number][]; edgesY?: [number, number][]; view?: [number, number, number, number] }   // view: map-px box the camera frames (a small flat inside the big canvas); edges: thin wall on a tile's right side; edgesY: on its bottom side
+export interface MapFile { w: number; h: number; labels: string[]; occ: string[]; front: string[]; edges?: [number, number][]; edgesY?: [number, number][]; view?: [number, number, number, number]; props?: Record<string, [number, number]> }   // view: map-px box the camera frames (a small flat inside the big canvas); edges: thin wall on a tile's right side; edgesY: on its bottom side
 function derive(m: MapFile, labels: string[]): Grid {
   const walk = labels.map((r) => [...r].map((c) => (c === '.' || c === 'T' ? '1' : '0')).join(''));
   const base = labels.map((r, y) => [...r].map((c, x) => {
@@ -20,7 +20,7 @@ function derive(m: MapFile, labels: string[]): Grid {
     for (let yy = y + 1; yy < m.h && m.occ[yy][x] === '1'; yy++) if (labels[yy][x] !== 'T') return yy;
     return y;
   }));
-  return { w: m.w, h: m.h, walk, base, wallE: new Set((m.edges ?? []).map(([x, y]) => y * m.w + x)), wallS: new Set((m.edgesY ?? []).map(([x, y]) => y * m.w + x)) };
+  return { w: m.w, h: m.h, props: m.props, walk, base, wallE: new Set((m.edges ?? []).map(([x, y]) => y * m.w + x)), wallS: new Set((m.edgesY ?? []).map(([x, y]) => y * m.w + x)) };
 }
 const QUICK = typeof location !== 'undefined' && location.hash === '#npc-test';   // test aid: coworkers get up right away
 const img = (src: string) => { const i = new Image(); i.src = A + src; return i; };
@@ -166,6 +166,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     if (!grid) return;
     const g = grid, cv = ref.current!, ctx = cv.getContext('2d')!; ctx.imageSmoothingEnabled = false;
     const bgImg = img(`office_${co.id}.png`), overImg = img(`office_${co.id}_over.png`), fallback = img('player.png');
+    const matImg = g.props?.mat ? img(`office_${co.id}_mat.png`) : null;   // home: the yoga mat, unrolled while you work out on it
     let bg: HTMLImageElement | HTMLCanvasElement = bgImg, over: HTMLImageElement | HTMLCanvasElement = overImg, giftGone = false;
     const ready = (i: HTMLImageElement | HTMLCanvasElement) => !(i instanceof HTMLImageElement) || i.complete;
     // the welcome gift sitting on a table in the map picture: once it's opened, paint the table top back over it
@@ -446,6 +447,8 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       if (co.giftInMap && !giftGone && !extrasRef.current?.surprise && bgImg.complete && overImg.complete) { bg = paintOut(bgImg); over = paintOut(overImg); giftGone = true; }
       else if (giftGone && extrasRef.current?.surprise) { bg = bgImg; over = overImg; giftGone = false; }   // a new gift (replayed onboarding)
       ctx.globalAlpha = 1; ctx.drawImage(bg, 0, 0);
+      const wk = co.acts?.find((a) => a.key === 'workout');
+      if (matImg?.complete && wk && g.props?.mat && p.cur[0] === wk.stand[0] && p.cur[1] === wk.stand[1] && !p.path.length) ctx.drawImage(matImg, g.props.mat[0] * S, g.props.mat[1] * S);
       if (editRef.current && rowsRef.current) {     // label editor: colour every tile by its label
         const col: Record<string, string> = { '#': 'rgba(40,30,40,.55)', S: 'rgba(230,50,50,.45)', T: 'rgba(255,210,0,.6)', '.': 'rgba(60,200,90,.35)' };
         rowsRef.current.forEach((r, y) => [...r].forEach((c, x) => { ctx.fillStyle = col[c]; ctx.fillRect(x * 48 + 2, y * 48 + 2, 44, 44); }));

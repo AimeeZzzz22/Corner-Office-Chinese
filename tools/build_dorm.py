@@ -67,8 +67,7 @@ def window(ix, w, curtain):
         P.rect(cx, y0 - 2, cx + 4, y1, curtain); P.vl(cx + 2, y0 - 1, y1, hx('ffffff', 70))
     P.hl(x0 - 5, x1 + 5, y0 - 3, hx('8a6f5c'))   # rail
 window(4, 3, hx('e8c7a0'))      # bedroom, over the desk
-window(9, 2, hx('d9a7a0'))      # living room
-window(12, 2, hx('d9a7a0'))
+window(13, 2, hx('d9a7a0'))     # living room, beside the TV
 # ---- interior walls: a cap line plus a short wallpaper face where the wall runs left-right
 def hwall(ix0, ix1, iy, face):
     x0, x1 = T(ix0, 0)[0], T(ix1, 0)[0] + 15; y = T(0, iy)[1]
@@ -78,7 +77,7 @@ def vwall(ix, iy0, iy1):              # on the right edge of column ix
     x = T(ix, 0)[0] + 14; y0, y1 = T(0, iy0)[1], T(0, iy1)[1] + 15
     cap(x, y0, x + 3, y1)
 hwall(0, 6, 7, hx('dfe9ee'))          # bath + entry top wall (bath side tiled later)
-vwall(6, 0, 4)                        # bedroom | living, door at rows 5-6
+vwall(6, 0, 4)                        # bedroom | living, door at rows 5-6 (below the bed)
 vwall(3, 8, 8); vwall(3, 10, 11)      # bath | entry, door at row 9
 # soft daylight on the floor under each window (drawn before the furniture)
 def daylight(ix, w):
@@ -86,12 +85,13 @@ def daylight(ix, w):
     for k in range(26):
         a = max(0, 34 - k)
         P.hl(x0 - k // 3, x1 + k // 3, IY + k, hx('fff3c4', a))
-daylight(4, 3); daylight(9, 2); daylight(12, 2)
+daylight(4, 3); daylight(13, 2)
 exec(open('/home/claude/game/tools/dorm_furniture.py').read())
 img.save('/tmp/dorm_shell.png')
 # ---- export: picture, over layer, walk grid (3x like the offices)
 img.resize((W * 48, H * 48), Image.NEAREST).save('/home/claude/game/public/assets/office_home.png')
 over.resize((W * 48, H * 48), Image.NEAREST).save('/home/claude/game/public/assets/office_home_over.png')
+UM_.im.resize((UM_.w * 3, UM_.h * 3), Image.NEAREST).save('/home/claude/game/public/assets/office_home_mat.png')
 def mt(ix, iy): return OX + 1 + ix, OY + 3 + iy
 WALLROWS = {(ix, 7) for ix in range(0, 7)} | {(ix, 7) for ix in range(12, 16)}
 labels, occ = [], []
@@ -108,6 +108,6 @@ for y in range(H):
     labels.append(row); occ.append(orow)
 edges = [list(mt(6, iy)) for iy in range(0, 5)] + [list(mt(3, 8)), list(mt(3, 10)), list(mt(3, 11))]
 json.dump({'w': W, 'h': H, 'tile': 16, 'scale': 3, 'labels': labels, 'occ': occ, 'front': ['0' * W] * H, 'edges': edges, 'edgesY': [],
-           'view': [OX * 16, OY * 16, FW * 16, FH * 16]}, open('/home/claude/game/public/assets/office_home.json', 'w'))
+           'view': [OX * 16, OY * 16, FW * 16, FH * 16], 'props': {'mat': [MAT_AT[0], MAT_AT[1]]}}, open('/home/claude/game/public/assets/office_home.json', 'w'))
 print('\n'.join(labels[OY:OY + FH]))
 Image.open('/tmp/dorm_shell.png').crop((fx0 - 8, fy0 - 8, fx1 + 8, fy1 + 8)).resize(((fx1 - fx0 + 17) * 3, (fy1 - fy0 + 17) * 3), Image.NEAREST).save('/tmp/dorm_prev.png')
