@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { ZH, t } from './lang';
 import { CLOSE_H, HomeAct, OPEN_H, pay, xpAt } from './data';
 import { HomeTask, Save } from './state';
+import { treat, treatsToday } from './treats';
+const A = `${import.meta.env.BASE_URL}assets/`;
 import { play } from './sfx';
 
-type Act = Exclude<HomeAct, 'door'>;
+export type Act = 'cook' | 'read' | 'study' | 'workout';   // the timed things you do at home (XP only)
 export const ACTS: Record<Act, { emoji: string; title: string; doing: string; ideas: string[] }> = {
   cook: { emoji: '🍳', title: t('Cook something', '做个菜'), doing: t('Cooking', '在做饭'),
     ideas: [t('Try a new recipe', '试一道新菜'), t('Meal-prep tomorrow\'s lunch', '准备明天的午饭'), t('Bake something sweet', '烤点甜的'), t('A proper breakfast', '好好吃个早餐')] },
@@ -17,8 +19,8 @@ export const ACTS: Record<Act, { emoji: string; title: string; doing: string; id
   workout: { emoji: '💪', title: t('Work out', '健身'), doing: t('Working out', '在健身'),
     ideas: [t('Yoga', '瑜伽'), t('Strength training', '力量训练'), t('A stretch session', '拉伸放松'), t('Dance it out', '跟着音乐跳舞')] },
 };
-export const isAct = (k: HomeAct): k is Act => k !== 'door';
-export const actButton = (k: HomeAct) => (k === 'door' ? t('Head out', '出门') : ACTS[k].title);
+export const isAct = (k: HomeAct | string): k is Act => k === 'cook' || k === 'read' || k === 'study' || k === 'workout';
+export const actButton = (k: HomeAct) => (k === 'door' ? t('Head out', '出门') : isAct(k) ? ACTS[k].title : '');
 export const MINS = [10, 20, 30, 45];
 export const homeXp = (mins: number, xp: number) => xpAt(pay(mins), xp);
 export const fmtHM = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -72,3 +74,40 @@ export const homeStatus = (d = new Date()) => {
   if (h >= OPEN_H && h < CLOSE_H) return t('The office is open. Head out the front door when you\'re ready.', '公司开门了，准备好就从大门出发吧。');
   return h < OPEN_H ? (ZH ? `公司 ${OPEN_H}:00 开门` : `The office opens at ${OPEN_H}:00`) : (ZH ? `下班时间 · 公司明早 ${OPEN_H}:00 开门` : `Off the clock · the office opens at ${OPEN_H}:00`);
 };
+
+// ---- the fridge: today's snacks from the office bakery (and the office fridge). Take one to eat at the table.
+export function FridgeCard({ s, take, close }: { s: Save; take: (key: string) => void; close: () => void }) {
+  const have = treatsToday(s.treats).have.filter((k) => !treatsToday(s.treats).used.includes(k) || true);
+  return (
+    <div className="card home-sheet" onClick={(e) => e.stopPropagation()}>
+      <div className="hs-head"><i>🧊</i><div><b className="pix">{t('The fridge', '冰箱')}</b><span>{t("What you brought home from the office today", '今天从公司带回来的')}</span></div></div>
+      {have.length ? <div className="fr-grid">{have.map((k) => (
+        <button key={k} className={'fr-item' + (s.snack === k ? ' on' : '')} onClick={() => take(k)}>
+          <img src={`${A}ob/treats/${k}.png`} alt="" /><span>{treat(k)?.name ?? k}</span>
+        </button>))}</div>
+        : <div className="hs-reward"><span>{t('Just some milk and a lemon.', '只有一盒牛奶和一个柠檬。')}</span><small>{t("Buy a treat at the office bakery and it'll be here when you get home.", '在公司面包房买点吃的，回家就能在冰箱里找到。')}</small></div>}
+      {s.snack && <div className="muted fr-note">{ZH ? `手里拿着：${treat(s.snack)?.name}。去小圆桌坐下吃吧。` : `In hand: ${treat(s.snack)?.name}. Sit at the table to eat it.`}</div>}
+      <div className="hs-btns"><button className="btn ghost" onClick={close}>{t('Close the fridge', '关上冰箱')}</button></div>
+    </div>
+  );
+}
+// ---- sleep, in real time. Lights out at night; the game keeps you asleep until the morning (7:00), or until you get up.
+export const SLEEP_FROM = 21, WAKE_AT = 7;
+export const nightNow = (d = new Date()) => d.getHours() >= SLEEP_FROM || d.getHours() < WAKE_AT;
+const dur = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return ZH ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+export function SleepCard({ s, wake }: { s: Save; wake: (rested: boolean) => void }) {
+  const [now, setNow] = useState(Date.now()); useEffect(() => { const id = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(id); }, []);
+  const sl = s.sleep!, night = nightNow(new Date(now)), slept = now - sl.since;
+  const morning = !sl.nap && !night && slept > 3 * 3600000;
+  return (
+    <div className="card sleep-card">
+      {sl.nap ? <><b>{t('Having a lie-down', '躺一会儿')}</b><span>{ZH ? `已经躺了 ${dur(slept)}` : `Lying down for ${dur(slept)}`}</span>
+        <button className="btn primary" onClick={() => wake(false)}>{t('Get up', '起来')}</button></>
+      : morning ? <><b>{t('Good morning!', '早上好！')}</b><span>{slept > 16 * 3600000 ? (ZH ? `${fmtHM(new Date(now))} · 这一觉睡得可真久` : `${fmtHM(new Date(now))} · That was a long sleep`) : ZH ? `${fmtHM(new Date(now))} · 你睡了 ${dur(slept)}` : `${fmtHM(new Date(now))} · You slept ${dur(slept)}`}</span>
+        <button className="btn primary" onClick={() => wake(true)}>{t('Get up', '起床')}</button></>
+      : <><b>{t('Asleep', '睡着了')} 💤</b><span>{ZH ? `现在 ${fmtHM(new Date(now))} · 明早 ${WAKE_AT}:00 叫你起床` : `It's ${fmtHM(new Date(now))} · You'll be woken at ${WAKE_AT}:00`}</span>
+        <small>{t('Close the game and come back in the morning, or get up now.', '可以关掉游戏，明早再回来；也可以现在起来。')}</small>
+        <button className="btn ghost" onClick={() => wake(false)}>{t('Get up now', '现在起床')}</button></>}
+    </div>
+  );
+}

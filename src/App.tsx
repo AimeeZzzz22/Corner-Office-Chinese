@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Office from './Office';
-import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
+import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, SHOWER_POSE, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
 import { Order, Result, Save, fresh, load, newTray, store, wipe } from './state';
 import { play, setSound } from './sfx';
 import { Badge, Booth, Offer, Quiz, TourCard, Vibe } from './Onboarding';
@@ -24,7 +24,7 @@ import { Coach, GCtx, STEPS, TIPS, gEmit } from './Guide';
 import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, ruled, unreadChat, weekReview, QUICK_LATE, bossLine } from './work';
 import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
-import { ACTS, ActSheet, HomeTimer, actButton, fmtHM, homeStatus, homeXp, isAct } from './Home';
+import { ACTS, ActSheet, FridgeCard, HomeTimer, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow } from './Home';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -36,6 +36,9 @@ function Hearts({ points }: { points: number }) {
   return <span className="hearts">{Array.from({ length: 10 }, (_, i) => <img key={i} src={`${A}${i < full ? 'heart' : 'heart_empty'}.png`} alt="" />)}</span>;
 }
 
+const noop = () => {};
+// what a fridge treat looks like on the little table (drinks get a cup, the rest a plate)
+const snackEmoji = (k: string) => /coffee|latte|americano|espresso|cocoa/.test(k) ? '☕' : /milk/.test(k) ? '🥛' : /tea|matcha|boba/.test(k) ? '🧋' : /juice|soda|lemon/.test(k) ? '🧃' : /donut/.test(k) ? '🍩' : /cookie|biscuit/.test(k) ? '🥠' : /gummy|candy/.test(k) ? '🍬' : '🍰';
 export default function App() {
   const [s, setS] = useState<Save>(load);
   const [now, setNow] = useState(Date.now());
@@ -121,7 +124,7 @@ export default function App() {
     if (!settled) return;
     if (s.phase === 'home') up({ phase: 'house' });                                   // the ride home was interrupted
     else if (!officeOpen() && ['free', 'desk', 'tray', 'focus'].includes(s.phase)) up({ phase: 'house', picked: null });
-    else if (officeOpen() && s.phase === 'house' && !s.homeTask) { setBackAt(undefined); setArrive(Date.now()); up({ phase: 'free' }); }
+    else if (officeOpen() && s.phase === 'house' && !s.homeTask && !s.sleep) { setBackAt(undefined); setArrive(Date.now()); up({ phase: 'free' }); }
   }, []);
   const quiet = !meet && !meetWalk && !spot && !shop && !pcOpen;
   useEffect(() => {   // during the day: at 17:00 sharp you clock out and ride home
@@ -133,22 +136,58 @@ export default function App() {
   useEffect(() => {   // at home when 8:00 comes round
     if (s.phase !== 'house') return; const id = setInterval(() => { if (officeOpen() && !openNote) { setOpenNote(true); homeSay(t('8:00: the office is open. Head out the front door when you\'re ready.', '8:00 了，公司开门啦。准备好就从大门出发。')); } }, 15000); return () => clearInterval(id);
   }, [s.phase, openNote]);
-  const onAct = (k: HomeAct) => {
-    play('ui_tap', 0.5);
-    if (k === 'door') {
+  // ---- at home: what each spot offers, and doing it
+  const [fridgeOpen, setFridgeOpen] = useState(false);
+  const [showerUntil, setShowerUntil] = useState(0), [towel, setTowel] = useState(false);
+  const [eating, setEating] = useState<{ food: string; until: number } | null>(null);
+  useEffect(() => { if (!showerUntil) return; const id = setTimeout(() => { setShowerUntil(0); setTowel(true); play('heart_pop', 0.4); homeSay(t('Squeaky clean.', '洗得香喷喷的。')); }, Math.max(0, showerUntil - Date.now())); return () => clearTimeout(id); }, [showerUntil]);
+  useEffect(() => { if (!eating) return; const id = setTimeout(() => { setEating(null); play('heart_pop', 0.4); homeSay(t('That hit the spot.', '吃饱了，好满足。')); }, Math.max(0, eating.until - Date.now())); return () => clearTimeout(id); }, [eating]);
+  const busy = () => (s.homeTask ? t('One thing at a time.', '一次做一件事就好。') : showerUntil ? t('Still in the shower.', '还在洗澡呢。') : eating ? t('Still eating.', '还在吃呢。') : null);
+  const actMenu = (id: string): { id: string; label: string }[] | string => {
+    if (s.homeTask) return `${ACTS[s.homeTask.key as 'cook'].doing}…`;
+    if (eating && (id === 'chairL' || id === 'chairR')) return t('Eating…', '正在吃…');
+    if (showerUntil && id === 'shower') return t('Showering…', '正在洗澡…');
+    switch (id) {
+      case 'desk': return [{ id: 'study', label: t('Learn something', '学点新东西') }, { id: 'read', label: t('Find a book to read', '找本书看') }];
+      case 'sofaL': case 'sofaM': case 'sofaR': return [{ id: 'read', label: ACTS.read.title }];
+      case 'beanbag': return t('A nice spot to do nothing for a bit.', '坐着发会儿呆，挺舒服的。');
+      case 'bed': return nightNow() ? [{ id: 'sleep', label: t('Go to sleep', '睡觉') }] : [{ id: 'nap', label: t('Lie down for a bit', '躺一会儿') }];
+      case 'mat': return [{ id: 'workout', label: ACTS.workout.title }];
+      case 'kitchen': return [{ id: 'cook', label: ACTS.cook.title }];
+      case 'fridge': return [{ id: 'open', label: t('Open the fridge', '打开冰箱') }];
+      case 'chairL': case 'chairR': {
+        const m: { id: string; label: string }[] = [];
+        if (s.meal) m.push({ id: 'meal', label: ZH ? `吃${s.meal.what}` : `Eat: ${s.meal.what}` });
+        if (s.snack) { const dr = '☕🥛🧋🧃'.includes(snackEmoji(s.snack)); m.push({ id: 'snack', label: ZH ? `${dr ? '喝' : '吃'}${treat(s.snack)?.name ?? ''}` : `${dr ? 'Drink' : 'Eat'} the ${treat(s.snack)?.name ?? 'snack'}` }); }
+        return m.length ? m : t('Cook something, or get a snack from the fridge, then sit here to eat.', '先去做个菜，或者从冰箱拿点吃的，再来这里坐下吃。');
+      }
+      case 'shower': return towel ? t('Fresh out of the shower.', '刚洗完，好舒服。') : [{ id: 'shower', label: t('Take a shower', '洗个澡') }];
+      case 'door': return [{ id: 'out', label: t('Head out', '出门') }];
+    }
+    return [];
+  };
+  const onAct = (k: HomeAct, id?: string, action?: string) => {
+    play('ui_tap', 0.5); const a = action ?? k;
+    if (a === 'out' || k === 'door') {
       if (s.homeTask) { homeSay(t('Finish what you\'re doing first.', '先把手上的事做完吧。')); return; }
       if (!officeOpen()) { homeSay(new Date().getHours() < 8 ? t('Too early: the office opens at 8:00.', '太早啦，公司 8:00 才开门。') : t('The office is closed until 8:00 tomorrow. Rest up!', '公司已经下班了，明早 8:00 开门。好好休息！')); return; }
-      setBackAt(undefined); setArrive(Date.now()); up({ phase: 'free' }); return;
+      setTowel(false); setBackAt(undefined); setArrive(Date.now()); up({ phase: 'free' }); return;
     }
-    if (s.homeTask) { homeSay(t('One thing at a time.', '一次做一件事就好。')); return; }
-    setActOpen(k);
+    const b = busy(); if (b) { homeSay(b); return; }
+    if (isAct(a)) { setActOpen(a); return; }
+    if (a === 'open') { setFridgeOpen(true); return; }
+    if (a === 'meal' && s.meal) { setEating({ food: '🍲', until: Date.now() + 15000 }); up({ meal: null }); return; }
+    if (a === 'snack' && s.snack) { const k2 = s.snack, tt = treatsToday(s.treats); setEating({ food: snackEmoji(k2), until: Date.now() + 12000 }); up({ snack: null, treats: { ...tt, have: tt.have.filter((x, i) => x !== k2 || tt.have.indexOf(k2) !== i) } }); return; }
+    if (a === 'shower') { setTowel(false); setShowerUntil(Date.now() + 10000); return; }
+    if (a === 'sleep' || a === 'nap') { up({ sleep: { since: Date.now(), nap: a === 'nap' } }); return; }
   };
+  const wake = (rested: boolean) => { play('ui_tap', 0.5); up({ sleep: null }); homeSay(rested ? t('Morning! The office opens at 8:00.', '早上好！公司 8:00 开门。') : t("Can't sleep? Have a wander round the flat.", '睡不着的话，就在家里走走吧。')); };
   const finishHome = (finished: boolean) => {
     const task = s.homeTask!; const worked = finished ? task.mins : Math.min(task.mins, Math.floor(((Math.min(Date.now(), task.endsAt) - task.startedAt) / (task.endsAt - task.startedAt)) * task.mins));
     const xp = finished ? homeXp(task.mins, s.xp) : Math.floor((homeXp(task.mins, s.xp) * worked) / task.mins);
     const g0 = gradeOf(s.xp), g1 = gradeOf(s.xp + xp);
     play(finished ? 'order_finished' : 'stopping_here', 0.5); if (g1 > g0) setTimeout(() => play('heart_level', 0.6), 900);
-    up({ homeTask: null, xp: s.xp + xp, homeLog: [...s.homeLog, { at: Date.now(), key: task.key, what: task.what, mins: task.mins, worked, xp, finished }].slice(-200) });
+    up({ ...(finished && task.key === 'cook' ? { meal: { what: task.what, at: Date.now() } } : {}), homeTask: null, xp: s.xp + xp, homeLog: [...s.homeLog, { at: Date.now(), key: task.key, what: task.what, mins: task.mins, worked, xp, finished }].slice(-200) });
     homeSay(g1 > g0 ? (ZH ? `+${xp} 经验 · 升职啦！实习生${GRADE_NAME(g1)}` : `+${xp} XP · Promoted to Intern ${GRADE_NAME(g1)}!`) : ZH ? `+${xp} 经验` : `+${xp} XP`);
   };
   // a new message from the boss pops up as a small toast in the office or at the desk
@@ -268,7 +307,12 @@ export default function App() {
     <div className={`stage co-${s.company}`} ref={stage}>
       {inOffice && s.phase === 'free' && bdays.length > 0 && <div className="bday-ribbon">🎂 {ZH ? `今天是${bdays.map((id) => COWORKERS[id].name).join('和')}的生日！` : `Today is ${bdays.map((id) => COWORKERS[id].name).join(' and ')}'s birthday!`}<small>{t(' An order for them counts double for friendship.', ' 今天帮TA接单，友情加倍。')}</small></div>}
       {inOffice && <Office key={s.company} co={co} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
-      {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={() => {}} frozen={!!actOpen || !!s.homeTask} menu={null} extras={{ fridge: false, surprise: false, doing: s.homeTask && isAct(s.homeTask.key) ? ACTS[s.homeTask.key].emoji : null }} onAct={onAct} actLabel={actButton} onPc={() => {}} editing={false} labels={null} onLabels={() => {}} playerSheet={sheet} tour={null} onTourArrive={() => {}} clockScale={1} />}
+      {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={!!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!eating} menu={null}
+        extras={{ fridge: false, surprise: false, doing: s.homeTask && isAct(s.homeTask.key) ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null,
+          pose: showerUntil ? SHOWER_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet }}
+        onAct={onAct} actLabel={actButton} actMenu={actMenu} onTowelOff={() => setTowel(false)} onPet={() => play('heart_pop', 0.4)} onPc={noop} editing={false} labels={null} onLabels={noop} playerSheet={sheet} tour={null} onTourArrive={noop} clockScale={1} />}
+      {s.phase === 'house' && fridgeOpen && <div className="home-shade" onClick={() => setFridgeOpen(false)}><FridgeCard s={s} close={() => setFridgeOpen(false)} take={(k) => { play('heart_pop', 0.4); up({ snack: k }); setFridgeOpen(false); homeSay(ZH ? `拿了${treat(k)?.name}，去小圆桌坐下慢慢享用吧。` : `Got the ${treat(k)?.name}. Sit at the table to eat it.`); }} /></div>}
+      {s.phase === 'house' && s.sleep && <SleepCard s={s} wake={wake} />}
       {s.phase === 'house' && actOpen && isAct(actOpen) && <div className="home-shade" onClick={() => setActOpen(null)}><ActSheet k={actOpen} s={s} close={() => setActOpen(null)} start={(task) => { play('order_start', 0.5); setActOpen(null); up({ homeTask: task }); }} /></div>}
       {s.phase === 'house' && s.homeTask && <HomeTimer key={s.homeTask.startedAt} s={s} finish={finishHome} />}
       {s.phase === 'house' && homeToast && <div className="clock-toast">{homeToast}</div>}
