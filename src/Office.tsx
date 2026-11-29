@@ -593,7 +593,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           // which picture: walking (side, 4 frames), curled up asleep, stretching, yawning, or sitting up facing you
           let src = petImg, fr = Math.floor(t * 1.2) % 2;
           if (pet.anim && pet.anim.t >= 0) { src = petPose; fr = pet.anim.kind === 'stretch' ? 6 + (pet.anim.t < 0.8 ? 0 : 1) : 8 + (pet.anim.t > 0.35 && pet.anim.t < 1.15 ? 1 : 0); }
-          else if (pet.mode === 'walk') { src = petPose; fr = Math.floor(t * 8) % 4; }
+          else if (pet.mode === 'walk') { src = petPose; fr = Math.floor(t * (/bunny|frog/.test(petId ?? '') ? 5 : /hamster/.test(petId ?? '') ? 11 : 8)) % 4; }   // hoppers hop slower, the hamster scurries
           else if (asleep) { src = petPose; fr = 4 + (Math.floor(t * 0.7) % 2); }
           const px = pet.x * S, py = (pet.y + 4 - hop) * S - H;
           ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(px, (pet.y + 3) * S, asleep || src === petPose ? 16 : 12, 4, 0, 0, 7); ctx.fill();
