@@ -150,6 +150,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
   useEffect(() => { tourRef.current = tour ? { ...tour, pending: true, arrived: false, age: 0 } : tourRef.current ? { ...tourRef.current, stop: -1, pending: true } : null; }, [tour?.stop, tour?.zone[0]]);
   const ref = useRef<HTMLCanvasElement>(null);
   const [map, setMap] = useState<MapFile | null>(null);
+  const onCoworkerRef = useRef(onCoworker); onCoworkerRef.current = onCoworker;
   const rows = useMemo(() => (!map ? null : labels && labels.length === map.h ? map.labels.map((r, y) => [...r].map((c, x) => (c === '#' || labels[y][x] === '#' ? c : labels[y][x])).join('')) : map.labels), [map, labels]);
   const grid = useMemo(() => (map && rows ? derive(map, rows) : null), [map, rows]);
   const gridRef = useRef(grid); gridRef.current = grid;
@@ -295,7 +296,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
                 if (!np || !pp) onBossRef.current?.(id);
                 else { who.state = 'out'; who.path = np.slice(1); who.until = Infinity; who.timer = Infinity; who.wait = 0; p.path = pp.slice(1); p.target = pt; p.delay = 0.5; withRef.current = { id, target: pt, t: 0 }; }
               }
-            } else onCoworker(id, gx); }
+            } else onCoworkerRef.current(id, gx); }
         }
       }
 
@@ -528,7 +529,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [grid, onCoworker]);
+  }, [grid]);   // onCoworker goes through a ref: a new handler from the parent mustn't restart the loop (and the TV's clock)
 
   // the "My desk" button: walk over to your own desk
   useEffect(() => {

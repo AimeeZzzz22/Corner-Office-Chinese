@@ -183,18 +183,16 @@ def train():
 
 def bedroom(day):
     OL = hx('4a3a44')
-    WALL = hx('f6dfcf') if day else hx('6a5a86'); WALL2 = hx('f0d2c0') if day else hx('5f5079')
+    WALL = hx('b9cdb0') if day else hx('56627a'); WALL2 = hx('a9bfa0') if day else hx('4c576e')
     p = Pic(W, H, WALL)
-    for x in range(0, W, 10):                       # wallpaper: little sprigs
-        for y in range(6, 98, 12):
-            yy = y + (x // 10 % 2) * 6; p.px(x + 3, yy, WALL2); p.px(x + 4, yy - 1, WALL2); p.px(x + 2, yy - 1, WALL2)
+    for x in range(3, W, 6): p.vl(x, 0, 106, WALL2)          # the dorm bedroom's sage stripes
     # floor
-    FL = hx('d6a47a') if day else hx('6b5a74'); FLL = hx('c08e65') if day else hx('5c4c66'); FLH = hx('e4b88f') if day else hx('7a6a84')
+    FL = hx('dcc29c') if day else hx('6a6478'); FLL = hx('c4a77d') if day else hx('5a5468'); FLH = hx('ead7b6') if day else hx('7a7488')
     p.rect(0, 112, W - 1, H - 1, FL)
     for y in range(112, H, 7):
         p.hl(0, W - 1, y, FLL); p.hl(0, W - 1, y + 1, FLH)
         for x in range(((y - 112) // 7 * 17) % 37, W, 37): p.vl(x, y + 1, min(y + 6, H - 1), FLL)
-    p.rect(0, 107, W - 1, 111, hx('fff3e8') if day else hx('8c7fa6')); p.hl(0, W - 1, 106, OL); p.hl(0, W - 1, 111, OL)
+    p.rect(0, 107, W - 1, 111, hx('e9e1d2') if day else hx('8a8698')); p.hl(0, W - 1, 106, OL); p.hl(0, W - 1, 111, OL)
     # door (left) with a coat hook and a tote bag
     DR = hx('e9c79e') if day else hx('7d6b8c'); DRD = hx('cfa77a') if day else hx('6a5a7a')
     p.box(8, 44, 44, 110, DR, OL); p.box(12, 50, 40, 74, DR, DRD); p.box(12, 80, 40, 104, DR, DRD); p.ellipse(38, 80, 1, 1, hx('d9b052'))
@@ -216,40 +214,44 @@ def bedroom(day):
         for k in range(10): p.px(wx0 + 6 + k * 5, wy1 - 6 - (k % 2) * 2, hx('ffd98a'))
     mx = (wx0 + wx1) // 2; p.vl(mx, wy0, wy1, hx('fffaf2') if day else hx('b9b0d0')); p.hl(wx0, wx1, (wy0 + wy1) // 2, hx('fffaf2') if day else hx('b9b0d0'))
     p.box(wx0 - 3, wy1, wx1 + 3, wy1 + 3, hx('fffaf2') if day else hx('b9b0d0'), OL)
-    CU = hx('a7d8c8') if day else hx('5a8a8c'); CUD = hx('86bfae') if day else hx('48727a')
+    CU = hx('e8c7a0') if day else hx('8a7468'); CUD = hx('d4ad84') if day else hx('76604f')
     for (a, b) in [(wx0 - 10, wx0 + 2), (wx1 - 2, wx1 + 10)]:
         p.rect(a, wy0 - 4, b, wy1 + 14, CU)
         for x in range(a + 2, b, 3): p.vl(x, wy0 - 2, wy1 + 14, CUD)
         p.vl(a, wy0 - 4, wy1 + 14, OL); p.vl(b, wy0 - 4, wy1 + 14, OL); p.hl(a, b, wy1 + 14, OL)
     p.hl(wx0 - 12, wx1 + 12, wy0 - 5, OL); p.hl(wx0 - 12, wx1 + 12, wy0 - 4, hx('d9b052'))
     # small desk under the window with a laptop, a lamp, a mug; a chair
-    DS = hx('f1d9b5') if day else hx('8e7c9e'); DSD = hx('d6b98e') if day else hx('76668a')
+    DS = hx('e2c79d') if day else hx('8a7c8e'); DSD = hx('c4a376') if day else hx('726478')
     p.box(80, 86, 156, 90, DS, OL, hx('fbecd2') if day else hx('a291b2')); p.vl(84, 91, 110, OL); p.vl(152, 91, 110, OL); p.box(128, 91, 150, 104, DS, OL, None, DSD); p.hl(136, 142, 97, OL)
-    p.box(96, 76, 114, 86, hx('d6d9e0'), OL, hx('eceef3')); p.hl(92, 118, 86, OL)
+    p.box(97, 74, 115, 86, hx('3d4452'), OL); p.rect(99, 76, 113, 84, hx('8fd0f0') if day else hx('9fd8f5')); p.hl(99, 113, 76, hx('c9ecfb')); p.hl(92, 120, 86, OL)
+    p.vl(140, 74, 85, hx('2d2a2a')); p.box(136, 71, 146, 74, hx('2d2a2a'), OL)            # desk lamp
+    CH = hx('8e9aa8') if day else hx('6a7280')                                              # office chair (side)
+    p.box(90, 90, 96, 104, CH, OL); p.box(90, 100, 110, 104, CH, OL); p.vl(100, 105, 110, OL); p.hl(94, 106, 110, OL)
     p.box(120, 80, 125, 86, hx('ffffff'), OL); p.hl(121, 124, 81, hx('e98a7a'))
     # bookshelf on the wall, a poster
-    p.box(170, 30, 214, 33, hx('e4b88f') if day else hx('7d6b8c'), OL)
-    for k, c in enumerate(['e98a7a', '6fa8d6', 'f2c46a', '9ab89a', 'b8a2ff', 'e98a7a']):
-        p.box(172 + k * 5, 20 + (k % 3), 176 + k * 5, 29, hx(c) if day else hx('9a8ab0'), OL)
-    p.ellipse(206, 25, 4, 4, hx('6f9b5c') if day else hx('557a66'), OL); p.box(203, 27, 209, 29, hx('e98a7a') if day else hx('8a7a9e'), OL)
-    p.box(228, 20, 258, 50, hx('fff1c9') if day else hx('a497b8'), OL); p.ellipse(243, 36, 8, 8, hx('ffb347') if day else hx('8a7a9e')); p.hl(232, 254, 44, hx('3f7ad6') if day else hx('7a6a94'))
+    p.box(236, 26, 262, 46, hx('c99a6b') if day else hx('7d6b7c'), OL); p.box(239, 29, 259, 43, hx('d9e8f0') if day else hx('8a8aa4'))
+    p.ellipse(249, 38, 5, 3, hx('9ec79a') if day else hx('6a7a7a')); p.ellipse(245, 33, 2, 2, hx('fff3b0') if day else hx('c9c0dc'))
     # nightstand left of the bed, its lamp (alarm clock is drawn in the game)
-    NS = hx('e9c79e') if day else hx('7d6b8c')
+    NS = hx('c99a6b') if day else hx('7d6b7c')
     p.box(172, 88, 198, 110, NS, OL, hx('f5dcb8') if day else hx('8f7d9e')); p.hl(174, 196, 98, OL); p.hl(182, 188, 93, hx('d9b052')); p.hl(182, 188, 103, hx('d9b052'))
-    p.box(176, 72, 186, 78, hx('fff1d2') if day else hx('c9c0dc'), OL); p.vl(181, 79, 86, OL); p.box(177, 86, 185, 88, hx('d9b052'), OL)
+    p.box(175, 71, 187, 78, hx('f6e7c3') if day else hx('c9c0dc'), OL); p.vl(181, 79, 86, OL); p.box(177, 86, 185, 88, hx('d9b052'), OL)
     # the bed: headboard on the left, pillow, mattress, legs (the blanket is its own layer)
-    HB = hx('b98a6a') if day else hx('6a5a7a'); HBH = hx('d1a585') if day else hx('7d6d8f')
-    p.box(202, 58, 212, 112, HB, OL, HBH); p.ellipse(207, 58, 5, 4, HB, OL); p.vl(205, 60, 108, HBH)
-    p.box(304, 84, 312, 112, HB, OL, HBH)
+    HB = hx('cdb08e') if day else hx('7a6a70'); HBH = hx('dfc6a6') if day else hx('8c7c84')
+    p.box(201, 56, 213, 112, HB, OL, HBH)
+    for yy in range(62, 104, 8): p.px(207, yy, hx('a88a68') if day else hx('5e5058'))
+    p.box(304, 90, 312, 112, hx('c99a6b') if day else hx('6e5e6a'), OL)
     p.box(212, 96, 304, 106, hx('fffaf2') if day else hx('b9b0d0'), OL)             # mattress side
-    p.box(212, 106, 304, 110, HB, OL)                                                    # bed frame
-    for x in (214, 300): p.box(x, 110, x + 3, 114, HB, OL)
+    WD = hx('c99a6b') if day else hx('6e5e6a'); p.box(212, 106, 304, 110, WD, OL)                     # wooden bed frame
+    for x in (214, 300): p.box(x, 110, x + 3, 114, WD, OL)
     p.ellipse(226, 92, 12, 5, hx('ffffff') if day else hx('c9c0dc'), OL); p.hl(218, 234, 94, hx('ece6f2') if day else hx('aaa0c4'))
     # rug, slippers, a plant
-    RG = hx('f2b8c6') if day else hx('7a5a8a')
-    p.ellipse(120, 150, 70, 16, RG, OL); p.ellipse(120, 150, 60, 12, hx('fbd7df') if day else hx('8a6a9a')); p.ellipse(120, 150, 48, 9, RG)
+    RG = hx('f2dcd5') if day else hx('7a6278')
+    p.ellipse(120, 150, 70, 16, RG, hx('d8b2a6') if day else OL); p.ellipse(120, 150, 60, 12, hx('e7c4b8') if day else hx('86708a')); p.ellipse(120, 150, 48, 9, RG)
     for x in (236, 248): p.box(x, 120, x + 9, 124, hx('ffffff') if day else hx('a497b8'), OL); p.hl(x + 2, x + 7, 121, hx('f2b8c6'))
-    p.box(60, 96, 72, 110, hx('f4efe6') if day else hx('a497b8'), OL); p.ellipse(66, 88, 7, 8, hx('6f9b5c') if day else hx('4a6a5a'), OL); p.ellipse(64, 86, 3, 3, hx('9cc47f') if day else hx('5a7a6a'))
+    p.box(58, 46, 74, 110, hx('a8714a') if day else hx('6e5e6a'), OL); p.box(61, 49, 71, 104, hx('cfe8f2') if day else hx('8a9ab4')); p.vl(64, 52, 66, hx('ffffff') if day else hx('b4c0d4')); p.hl(56, 76, 110, OL)   # standing mirror
+    p.box(158, 98, 170, 110, hx('d8b98a') if day else hx('8a7a70'), OL)                  # laundry basket
+    for x in range(160, 169, 3): p.vl(x, 100, 109, hx('c3a274') if day else hx('7a6a60'))
+    p.box(159, 95, 169, 98, hx('f3ede2') if day else hx('b0a8b8'), OL)
     if day:   # morning sun across the floor
         for y in range(76, H):
             for x in range(80 + (y - 76) // 2, 160 + (y - 76) // 2):
@@ -257,7 +259,7 @@ def bedroom(day):
     p.save(OUT + f'home_room_{"day" if day else "night"}.png')
     # blanket layers: lying down (the quilt over the whole body, from the neck to the foot of the bed), and sitting up
     # (the quilt over the lap). The sleeper's head rests on the pillow, the body runs to the right under the quilt.
-    QU = hx('f4a9b8') if day else hx('8f6a9a'); QUD = hx('d98a9c') if day else hx('765682'); QUH = hx('fcd0da') if day else hx('a582b0')
+    QU = hx('d99a7e') if day else hx('8a6a78'); QUD = hx('bf7f64') if day else hx('745866'); QUH = hx('e8b39b') if day else hx('9c7c8a')
     SH = hx('ffffff') if day else hx('d2cae6'); SHD = hx('e6e0ee') if day else hx('b4abcc')
     def quilt(x0, top_at, name):
         q = Pic(W, H)
@@ -276,6 +278,13 @@ def bedroom(day):
         # hanging over the side of the bed
         q.rect(x0, 106, 306, 112, QUD); q.hl(x0, 306, 112, OL); q.vl(x0 - 1, 106, 112, OL)
         for x in range(x0 + 4, 306, 8): q.px(x, 113, QUD)
+        QQ, TOP = q, (lambda x: tops.get(x, 96))
+        TH, THD = (hx('e3b552'), hx('cf9f3c')) if day else (hx('8a7a50'), hx('766840'))
+        for x in range(286, 305):                                  # the mustard knitted throw over the foot of the bed
+            tp = TOP(x) if TOP else 96
+            for y in range(tp + 1, 112): QQ.px(x, y, THD if x % 3 == 0 else TH)
+            QQ.px(x, tp, OL)
+        QQ.vl(285, (TOP(286) if TOP else 96), 112, OL); QQ.vl(305, (TOP(304) if TOP else 96), 112, OL)
         q.save(OUT + name)
     # lying: high over the chest and tummy, sloping down to the feet
     def lying(x):
@@ -298,6 +307,13 @@ def bedroom(day):
     q.vl(x0 - 1, top(x0), 110, OL); q.vl(306, top(306), 110, OL); q.hl(x0, 306, 110, OL)
     q.rect(x0, 106, 306, 112, QUD); q.hl(x0, 306, 112, OL); q.vl(x0 - 1, 106, 112, OL)
     for x in range(x0 + 4, 306, 8): q.px(x, 113, QUD)
+    QQ, TOP = q, top
+    TH, THD = (hx('e3b552'), hx('cf9f3c')) if day else (hx('8a7a50'), hx('766840'))
+    for x in range(286, 305):                                  # the mustard knitted throw over the foot of the bed
+        tp = TOP(x) if TOP else 96
+        for y in range(tp + 1, 112): QQ.px(x, y, THD if x % 3 == 0 else TH)
+        QQ.px(x, tp, OL)
+    QQ.vl(285, (TOP(286) if TOP else 96), 112, OL); QQ.vl(305, (TOP(304) if TOP else 96), 112, OL)
     q.save(OUT + f'home_blanket_{"day" if day else "night"}_sit.png')
 
 exit_scene('stitchlight'); exit_scene('moonpuff'); train(); bedroom(False); bedroom(True); print('ok')
