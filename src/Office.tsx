@@ -191,11 +191,11 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     const p = me.current;
     // at home: the pet you chose at onboarding has its own day (real time). It sleeps in its bed at night and over lunch,
     // and in between it wanders, comes to sit by you, naps or plays. Click it for a cuddle.
-    const petId = extrasRef.current?.pet, petImg = petId ? img(`ob/pets/${petId}.png`) : null;
+    const petId = extrasRef.current?.pet, petImg = petId ? img(`ob/pets/${petId}.png`) : null, petPose = petId ? img(`ob/pets/${petId}_poses.png`) : null;
     const petOpen = routes(g, co.start), petBed = co.petBed ?? null;
     const petTiles: Tile[] = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.walk[y][x] === '1' && petOpen.pathTo([x, y])) petTiles.push([x, y]);
     const pt0: Tile = petBed ? petOpen.nearest(petBed[0], petBed[1] + 12) : co.start;
-    const pet = petImg && petBed ? { x: petBed[0], y: petBed[1], cur: pt0, path: [] as Tile[], mode: 'bed' as 'bed' | 'walk' | 'sit' | 'play', next: 'bed' as 'bed' | 'sit' | 'play', timer: 6 + Math.random() * 6, flip: false, glide: 0, love: 0 } : null;
+    const pet = petImg && petBed ? { x: petBed[0], y: petBed[1], cur: pt0, path: [] as Tile[], mode: 'bed' as 'bed' | 'walk' | 'sit' | 'play', next: 'bed' as 'bed' | 'sit' | 'play', timer: 6 + Math.random() * 6, flip: false, glide: 0, love: 0, anim: null as null | { kind: 'stretch' | 'yawn'; t: number; then?: 'yawn' }, wasAsleep: true } : null;
     petRef.current = pet;
     // coworkers start at their desks; "home" is the free tile right beside the chair, left or right of it on the same row,
     // where they stand up and sit down (never across the desk). Of the two, the one nearer the way out.
@@ -526,17 +526,8 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       }
       const sheet = sheetRef.current ?? fallback;
       const pose = extrasRef.current?.pose ?? poseRef.current, ex = extrasRef.current;
-      // the towel after a shower: wrapped round the body, a turban over the hair, bare shins
-      const towel = (px: number, py: number, dir: number) => {
-        ctx.fillStyle = '#f7f1ea'; ctx.strokeStyle = '#3b2e2a'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(px + 10, py + 64, 28, 23, 5); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#e9b8c4'; ctx.fillRect(px + 11, py + 68, 26, 3); ctx.fillRect(px + 11, py + 81, 26, 3);
-        ctx.fillStyle = '#e8c4a8'; ctx.fillRect(px + 15, py + 88, 6, 6); ctx.fillRect(px + 27, py + 88, 6, 6);
-        ctx.fillStyle = '#f7f1ea'; ctx.beginPath(); ctx.ellipse(px + 24, py + 37, 16, 9, 0, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#e9b8c4'; ctx.beginPath(); ctx.ellipse(px + 24 + (dir === 0 ? 8 : dir === 2 ? -8 : 0), py + 29, 7, 5, 0, 0, 7); ctx.fill(); ctx.stroke();
-      };
       const drawPlayer = () => {
-        if (!pose) { drawWalker(p, sheet, 1); if (ex?.towel) towel(Math.round((p.x - 8) * S), Math.round((p.y + 8 - 32) * S), p.dir); return; }
+        if (!pose) { drawWalker(p, sheet, 1); return; }
         const f = pose.dir * 6 + (Math.floor(t * 3) % 6), px = Math.round((pose.x - 8) * S), py = Math.round((pose.y - 24) * S);
         if (pose.lie) {                                                         // on the bed: on your back, head on the pillow
           ctx.save(); ctx.translate(pose.x * S, pose.y * S); ctx.rotate(-Math.PI / 2 + (ex?.dark ? Math.sin(t * 1.2) * 0.01 : 0));
@@ -549,7 +540,6 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           ctx.fillStyle = pc; ctx.fillRect(lap[0], lap[1], lap[2], lap[3]); ctx.fillRect(shin[0], shin[1], shin[2], shin[3] - 5);
           ctx.fillStyle = sc; ctx.fillRect(shin[0] + (fwd > 0 ? 0 : -3), shin[1] + shin[3] - 5, shin[2] + 3, 5);
         } else ctx.drawImage(sheet, f * 16, 0, 16, 32, px, py, 48, 96);
-        if (ex?.towel && !pose.lie) towel(px, py, pose.dir);
         if (pose.cover && ready(bg)) { const [cx, cy, cw, ch] = pose.cover; ctx.drawImage(bg, cx * S, cy * S, cw * S, ch * S, cx * S, cy * S, cw * S, ch * S); }
       };
       const order: { y: number; draw: () => void }[] = [{ y: pose ? pose.y + 6 : p.y, draw: drawPlayer }];
@@ -567,18 +557,21 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         } });
         if (!seated) order.push({ y: n.y, draw: () => drawWalker(n, n.sheet, 1) });
       }
-      if (pet && petImg && petBed) {
+      if (pet && petImg && petPose && petBed) {
+        // the pet's day: asleep in its bed 21:00-7:00 and over lunch (and whenever you are asleep); otherwise it rests in
+        // the bed, wanders, comes to sit beside you or plays. Getting up from a sleep it stretches, then yawns.
         const hr = new Date().getHours(), sleepy = hr >= 21 || hr < 7 || (hr >= 13 && hr < 14) || !!ex?.dark;
         const goTo = (to: Tile, then: 'bed' | 'sit' | 'play') => { const pth = routes(g, pet.cur, new Set()).pathTo(to); if (pth && pth.length > 1) { pet.path = pth.slice(1); pet.mode = 'walk'; pet.next = then; } else { pet.mode = then === 'bed' ? 'walk' : then; pet.next = then; if (then === 'bed') pet.path = []; } pet.timer = 8 + Math.random() * 10; };
-        if (pet.mode === 'walk') {
+        if (pet.anim) { pet.anim.t += dt; if (pet.anim.t > (pet.anim.kind === 'stretch' ? 1.8 : 1.5)) pet.anim = pet.anim.then ? { kind: pet.anim.then, t: 0 } : null; }
+        else if (pet.mode === 'walk') {
           if (pet.path.length) {
-            const [tx, ty] = centre(pet.path[0]), dx = tx - pet.x, dy = ty - pet.y, d = Math.hypot(dx, dy), v = 34 * dt;
+            const [tx, ty] = centre(pet.path[0]), dx = tx - pet.x, dy = ty - pet.y, d = Math.hypot(dx, dy), v = 30 * dt;
             if (Math.abs(dx) > 0.3) pet.flip = dx < 0;
             if (d <= v) { pet.x = tx; pet.y = ty; pet.cur = pet.path.shift()!; } else { pet.x += (dx / d) * v; pet.y += (dy / d) * v; }
           } else if (pet.next === 'bed') {                                          // hop into the bed
-            const dx = petBed[0] - pet.x, dy = petBed[1] - pet.y, d = Math.hypot(dx, dy), v = 30 * dt;
+            const dx = petBed[0] - pet.x, dy = petBed[1] - pet.y, d = Math.hypot(dx, dy), v = 26 * dt;
             if (d <= v) { pet.x = petBed[0]; pet.y = petBed[1]; pet.mode = 'bed'; } else { pet.x += (dx / d) * v; pet.y += (dy / d) * v; pet.flip = dx < 0; }
-          } else pet.mode = pet.next;
+          } else { pet.mode = pet.next; if (pet.mode === 'sit' && Math.random() < 0.3) pet.anim = { kind: 'yawn', t: -1.5 - Math.random() * 3 }; }
         } else {
           pet.timer -= dt;
           if (sleepy && pet.mode !== 'bed') goTo(pt0, 'bed');
@@ -589,17 +582,25 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
             else goTo(pt0, 'bed');
           }
         }
-        if (pet.mode === 'sit' && !pet.path.length) pet.flip = p.x < pet.x;
+        if (pet.anim && pet.anim.t < 0) { /* waiting a moment before a yawn */ }
+        if (pet.mode === 'sit' && !pet.path.length && !pet.anim) pet.flip = p.x < pet.x;
         pet.love = Math.max(0, pet.love - dt);
-        const onBed = pet.mode === 'bed', asleep = onBed && (sleepy || Math.floor(t / 9) % 2 === 0);
+        const onBed = pet.mode === 'bed', asleep = onBed && (sleepy || Math.floor(t / 20) % 3 !== 2);
+        if (pet.wasAsleep && !asleep && !pet.anim) pet.anim = { kind: 'stretch', t: 0, then: 'yawn' };   // waking up
+        pet.wasAsleep = asleep;
         order.push({ y: onBed ? petBed[1] + 4 : pet.y + 2, draw: () => {
-          const hop = pet.mode === 'play' ? Math.abs(Math.sin(t * 6)) * 5 : 0, fr = pet.mode === 'walk' ? Math.floor(t * 8) % 2 : asleep ? 0 : Math.floor(t * 1.2) % 2;
-          const px = pet.x * S, py = (pet.y - 16 - hop) * S;
-          ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(px, (pet.y + 3) * S, 15, 5, 0, 0, 7); ctx.fill();
-          ctx.save(); ctx.translate(px, py); if (pet.flip) ctx.scale(-1, 1); ctx.drawImage(petImg, fr * 16, 0, 16, 20, -24, 0, 48, 60); ctx.restore();
-          if (asleep) { ctx.fillStyle = ex?.dark ? '#dfe6ff' : '#5a4a7a'; ctx.font = '700 20px "Pixelify Sans", monospace'; for (let i = 0; i < 2; i++) { const k = (t * 0.4 + i / 2) % 1; ctx.globalAlpha = Math.sin(k * Math.PI); ctx.fillText('z', px + 14 + k * 12, py - k * 26); } ctx.globalAlpha = 1; }
-          if (pet.mode === 'play') { ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('♪', px + 22, py - 4 - Math.sin(t * 3) * 4); }
-          if (pet.love > 0) { ctx.font = '26px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) { const k = (1.6 - pet.love + i * 0.25) % 1.6 / 1.6; ctx.globalAlpha = 1 - k; ctx.fillText('❤️', px + (i - 1) * 18, py - 6 - k * 40); } ctx.globalAlpha = 1; }
+          const W = 40, H = 50, play = pet.mode === 'play' && !pet.anim, hop = play ? Math.abs(Math.sin(t * 6)) * 4 : 0;
+          // which picture: walking (side, 4 frames), curled up asleep, stretching, yawning, or sitting up facing you
+          let src = petImg, fr = Math.floor(t * 1.2) % 2;
+          if (pet.anim && pet.anim.t >= 0) { src = petPose; fr = pet.anim.kind === 'stretch' ? 6 + (pet.anim.t < 0.8 ? 0 : 1) : 8 + (pet.anim.t > 0.35 && pet.anim.t < 1.15 ? 1 : 0); }
+          else if (pet.mode === 'walk') { src = petPose; fr = Math.floor(t * 8) % 4; }
+          else if (asleep) { src = petPose; fr = 4 + (Math.floor(t * 0.7) % 2); }
+          const px = pet.x * S, py = (pet.y + 4 - hop) * S - H;
+          ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(px, (pet.y + 3) * S, asleep || src === petPose ? 16 : 12, 4, 0, 0, 7); ctx.fill();
+          ctx.save(); ctx.translate(px, py); if (pet.flip) ctx.scale(-1, 1); ctx.drawImage(src, fr * 16, 0, 16, 20, -W / 2, 0, W, H); ctx.restore();
+          if (asleep) { ctx.fillStyle = ex?.dark ? '#dfe6ff' : '#5a4a7a'; ctx.font = '700 18px "Pixelify Sans", monospace'; for (let i = 0; i < 2; i++) { const k = (t * 0.4 + i / 2) % 1; ctx.globalAlpha = Math.sin(k * Math.PI); ctx.fillText('z', px + 10 + k * 10, py + 30 - k * 18); } ctx.globalAlpha = 1; }
+          if (play) { ctx.font = '20px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a4a7a'; ctx.fillText('♪', px + 20, py - 2 - Math.sin(t * 3) * 4); }
+          if (pet.love > 0) { ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) { const k = (1.6 - pet.love + i * 0.25) % 1.6 / 1.6; ctx.globalAlpha = 1 - k; ctx.fillText('❤️', px + (i - 1) * 16, py - 4 - k * 36); } ctx.globalAlpha = 1; }
         } });
       }
       order.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
@@ -607,9 +608,17 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#9a9a9a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(300 * S, 266 * S, 22, 10, 0, 0, 7); ctx.fill(); ctx.stroke();
         ctx.font = '30px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ex.food, 300 * S, 262 * S);
       }
-      if (ex?.steam) {                                                         // shower steam
-        for (let i = 0; i < 7; i++) { const k = (t * 0.5 + i / 7) % 1, x0 = (134 + (i % 4) * 7 + Math.sin(t * 2 + i) * 3) * S, y0 = (250 - k * 34) * S;
-          ctx.globalAlpha = Math.sin(k * Math.PI) * 0.75; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x0, y0, (6 + k * 10) * 1.5, 0, 7); ctx.fill(); }
+      if (ex?.steam) {
+        // in the shower: the glass mists over and a thick cloud of steam hides everything from the shoulders to the knees,
+        // so only the wet hair and the feet show; lighter puffs keep rising off it
+        const pz = ex.pose ?? { x: p.x, y: p.y }, cx = pz.x, cy = pz.y;
+        ctx.fillStyle = 'rgba(236,244,250,.35)'; ctx.fillRect((cx - 13) * S, (cy - 20) * S, 26 * S, 30 * S);
+        const blob = (x: number, y: number, r: number, al: number) => { ctx.globalAlpha = al; ctx.beginPath(); ctx.arc(x * S, y * S, r * S, 0, 7); ctx.fill(); };
+        ctx.fillStyle = '#f4f7fa';
+        for (let i = 0; i < 9; i++) { const a = t * 0.9 + i * 0.7; blob(cx - 6.5 + (i % 3) * 6.5 + Math.sin(a) * 0.8, cy + 2 + Math.floor(i / 3) * 3.6 + Math.cos(a * 1.3) * 0.5, 4.6 + Math.sin(a * 0.7) * 0.4, 0.97); }
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 6; i++) { const a = t * 1.1 + i; blob(cx - 5 + (i % 3) * 5 + Math.sin(a) * 1.2, cy + 3 + Math.floor(i / 3) * 4, 3.2, 0.9); }
+        for (let i = 0; i < 8; i++) { const k = (t * 0.35 + i / 8) % 1; blob(cx - 9 + (i % 5) * 4.5 + Math.sin(t * 1.7 + i) * 2, cy - 6 - k * 26, 2.5 + k * 4.5, Math.sin(k * Math.PI) * 0.55); }
         ctx.globalAlpha = 1;
       }
       if (ex?.dark) {                                                          // lights out: the room in moonlight
@@ -669,7 +678,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       onLabels(rows.map((row, yy) => (yy === y ? row.slice(0, x) + next + row.slice(x + 1) : row)), map.labels); return;
     }
     if (frozenRef.current || !npcs.current) return;
-    const pt = petRef.current; if (pt && Math.abs(mx - pt.x) < 12 && my > pt.y - 18 && my < pt.y + 6) { pt.love = 1.6; if (pt.mode !== 'walk') pt.timer = Math.max(pt.timer, 4); onPetRef.current?.(); return; }
+    const pt = petRef.current; if (pt && Math.abs(mx - pt.x) < 10 && my > pt.y - 14 && my < pt.y + 6) { pt.love = 1.6; if (pt.mode !== 'walk') pt.timer = Math.max(pt.timer, 4); onPetRef.current?.(); return; }
     const p = me.current, list = npcs.current;
     onCoworker(null);
     const takenNow = () => { const t = new Set<number>(); for (const n of list) { if (n.state !== 'sit') holds(n, grid, t); else seatTiles(n.id, grid, t); } return t; };

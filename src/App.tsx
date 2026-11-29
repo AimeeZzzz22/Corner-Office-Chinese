@@ -5,7 +5,7 @@ import { Order, Result, Save, fresh, load, newTray, store, wipe } from './state'
 import { play, setSound } from './sfx';
 import { Badge, Booth, Offer, Quiz, TourCard, Vibe } from './Onboarding';
 import DeskView, { PLANT, WorkScene } from './Desk';
-import { DEFAULT_LOOK, Parts, compose, loadParts } from './look';
+import { DEFAULT_LOOK, Parts, bathSheet, compose, loadParts } from './look';
 import { TOUR } from './obdata';
 import Computer from './Tasklet';
 import Shop, { BOX_DAY_MAX, BOX_MINS, PITY, addMinutes, featured, piggyToday } from './BlindBox';
@@ -24,7 +24,7 @@ import { Coach, GCtx, STEPS, TIPS, gEmit } from './Guide';
 import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, ruled, unreadChat, weekReview, QUICK_LATE, bossLine } from './work';
 import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
-import { ACTS, ActSheet, FridgeCard, HomeTimer, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow } from './Home';
+import { ACTS, ActSheet, FridgeCard, HomeTimer, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -181,7 +181,7 @@ export default function App() {
     if (a === 'shower') { setTowel(false); setShowerUntil(Date.now() + 10000); return; }
     if (a === 'sleep' || a === 'nap') { up({ sleep: { since: Date.now(), nap: a === 'nap' } }); return; }
   };
-  const wake = (rested: boolean) => { play('ui_tap', 0.5); up({ sleep: null }); homeSay(rested ? t('Morning! The office opens at 8:00.', '早上好！公司 8:00 开门。') : t("Can't sleep? Have a wander round the flat.", '睡不着的话，就在家里走走吧。')); };
+  const wake = (rested: boolean) => { play('ui_tap', 0.5); const full = rested && !!s.sleep && !s.sleep.nap && Date.now() - s.sleep.since >= RESTED_H * 3600000; up({ sleep: null, ...(full ? { rested: new Date().toDateString() } : {}) }); homeSay(rested ? t('Morning! The office opens at 8:00.', '早上好！公司 8:00 开门。') : t("Can't sleep? Have a wander round the flat.", '睡不着的话，就在家里走走吧。')); };
   const finishHome = (finished: boolean) => {
     const task = s.homeTask!; const worked = finished ? task.mins : Math.min(task.mins, Math.floor(((Math.min(Date.now(), task.endsAt) - task.startedAt) / (task.endsAt - task.startedAt)) * task.mins));
     const xp = finished ? homeXp(task.mins, s.xp) : Math.floor((homeXp(task.mins, s.xp) * worked) / task.mins);
@@ -202,6 +202,8 @@ export default function App() {
   const [parts, setParts] = useState<Parts | null>(null);
   useEffect(() => { loadParts().then(setParts).catch(() => setParts(null)); }, []);
   const sheet = useMemo(() => (parts ? compose(parts, s.look) : null), [parts, s.look]);
+  const showerSheet = useMemo(() => (parts ? bathSheet(parts, s.look, 'shower') : null), [parts, s.look]);
+  const towelSheet = useMemo(() => (parts ? bathSheet(parts, s.look, 'towel') : null), [parts, s.look]);
   // tour stops are zones drawn on the Tiled maps
   const [zones, setZones] = useState<Record<string, Record<string, [number, number, number, number]>> | null>(null);
   useEffect(() => { fetch(`${A}ob/zones.json`).then((r) => r.json()).then(setZones).catch(() => {}); }, []);
@@ -253,6 +255,7 @@ export default function App() {
     const base = coins; const used = [...tt.used];
     if (finished && tt.have.includes('iced_coffee') && !used.includes('iced_coffee')) { coins = Math.round(base * 1.5); used.push('iced_coffee'); bonus.push(ZH ? `冰咖啡：+${coins - base} 金币` : `Iced coffee: +${coins - base} coins`); }
     if (finished && tt.have.includes('strawberry_milk')) { const x0 = xp; xp = Math.round(x0 * 1.1); bonus.push(ZH ? `草莓牛奶：+${xp - x0} 经验` : `Strawberry milk: +${xp - x0} XP`); }
+    if (finished && !o.practice && s.rested === new Date().toDateString() && xp) { const x0 = xp; xp = Math.round(x0 * 1.2); bonus.push(ZH ? `精神饱满：+${xp - x0} 经验` : `Well rested: +${xp - x0} XP`); }
     if (finished && tt.have.includes('matcha_latte')) { extraMins = 10; bonus.push(t('Matcha latte: +10 piggy bank minutes', '抹茶拿铁：存钱罐 +10 分钟')); }
     // working at the weekend is optional: it pays 1.5x, and never counts for or against attendance
     const wd = new Date().getDay();
@@ -310,7 +313,7 @@ export default function App() {
       {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={!!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!eating} menu={null}
         extras={{ fridge: false, surprise: false, doing: s.homeTask && isAct(s.homeTask.key) ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null,
           pose: showerUntil ? SHOWER_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet }}
-        onAct={onAct} actLabel={actButton} actMenu={actMenu} onTowelOff={() => setTowel(false)} onPet={() => play('heart_pop', 0.4)} onPc={noop} editing={false} labels={null} onLabels={noop} playerSheet={sheet} tour={null} onTourArrive={noop} clockScale={1} />}
+        onAct={onAct} actLabel={actButton} actMenu={actMenu} onTowelOff={() => setTowel(false)} onPet={() => play('heart_pop', 0.4)} onPc={noop} editing={false} labels={null} onLabels={noop} playerSheet={showerUntil ? showerSheet : towel ? towelSheet : sheet} tour={null} onTourArrive={noop} clockScale={1} />}
       {s.phase === 'house' && fridgeOpen && <div className="home-shade" onClick={() => setFridgeOpen(false)}><FridgeCard s={s} close={() => setFridgeOpen(false)} take={(k) => { play('heart_pop', 0.4); up({ snack: k }); setFridgeOpen(false); homeSay(ZH ? `拿了${treat(k)?.name}，去小圆桌坐下慢慢享用吧。` : `Got the ${treat(k)?.name}. Sit at the table to eat it.`); }} /></div>}
       {s.phase === 'house' && s.sleep && <SleepCard s={s} wake={wake} />}
       {s.phase === 'house' && actOpen && isAct(actOpen) && <div className="home-shade" onClick={() => setActOpen(null)}><ActSheet k={actOpen} s={s} close={() => setActOpen(null)} start={(task) => { play('order_start', 0.5); setActOpen(null); up({ homeTask: task }); }} /></div>}
@@ -330,6 +333,7 @@ export default function App() {
           <div className="hud-r">
             {treatsToday(s.treats).have.length > 0 && <div className="card hud-treats">{treatsToday(s.treats).have.map((k) => { const t = treat(k); return (
               <span key={k} className={treatsToday(s.treats).used.includes(k) ? 'used' : ''} title={`${t.name}${t.bonus ? `${ZH ? '：' : ': '}${t.bonus}` : ''}${treatsToday(s.treats).used.includes(k) ? (ZH ? '（今天已用）' : ' (used today)') : ''}`}><img src={`${A}ob/treats/${k}.png`} alt={t.name} /></span>); })}</div>}
+            {s.rested === new Date().toDateString() && <div className="card hud-rested" title={t('Slept 8 hours: work orders today give +20% XP', '睡够了 8 小时：今天完成工作单经验 +20%')}>☀️ {t('Well rested', '精神饱满')}</div>}
             <div className="card hud-right"><Coin /><b>{s.coins.toLocaleString()}</b></div>
           </div>
         </div>

@@ -93,6 +93,7 @@ export function FridgeCard({ s, take, close }: { s: Save; take: (key: string) =>
 }
 // ---- sleep, in real time. Lights out at night; the game keeps you asleep until the morning (7:00), or until you get up.
 export const SLEEP_FROM = 21, WAKE_AT = 7;
+export const RESTED_H = 8;   // a night's sleep this long makes you well rested for the day
 export const nightNow = (d = new Date()) => d.getHours() >= SLEEP_FROM || d.getHours() < WAKE_AT;
 const dur = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return ZH ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 export function SleepCard({ s, wake }: { s: Save; wake: (rested: boolean) => void }) {
@@ -104,6 +105,8 @@ export function SleepCard({ s, wake }: { s: Save; wake: (rested: boolean) => voi
       {sl.nap ? <><b>{t('Having a lie-down', '躺一会儿')}</b><span>{ZH ? `已经躺了 ${dur(slept)}` : `Lying down for ${dur(slept)}`}</span>
         <button className="btn primary" onClick={() => wake(false)}>{t('Get up', '起来')}</button></>
       : morning ? <><b>{t('Good morning!', '早上好！')}</b><span>{slept > 16 * 3600000 ? (ZH ? `${fmtHM(new Date(now))} · 这一觉睡得可真久` : `${fmtHM(new Date(now))} · That was a long sleep`) : ZH ? `${fmtHM(new Date(now))} · 你睡了 ${dur(slept)}` : `${fmtHM(new Date(now))} · You slept ${dur(slept)}`}</span>
+        {slept >= RESTED_H * 3600000 ? <span className="rested-line">☀️ {t('8 hours or more: well rested! Work orders today give +20% XP.', '睡够 8 小时，精神饱满！今天完成工作单经验 +20%。')}</span>
+          : <small>{t('Under 8 hours. Sleep 8 hours for a well-rested bonus tomorrow.', '不到 8 小时。睡够 8 小时，第二天会有精神饱满加成。')}</small>}
         <button className="btn primary" onClick={() => wake(true)}>{t('Get up', '起床')}</button></>
       : <><b>{t('Asleep', '睡着了')} 💤</b><span>{ZH ? `现在 ${fmtHM(new Date(now))} · 明早 ${WAKE_AT}:00 叫你起床` : `It's ${fmtHM(new Date(now))} · You'll be woken at ${WAKE_AT}:00`}</span>
         <small>{t('Close the game and come back in the morning, or get up now.', '可以关掉游戏，明早再回来；也可以现在起来。')}</small>

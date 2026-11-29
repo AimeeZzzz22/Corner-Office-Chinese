@@ -82,3 +82,47 @@ export function randomLook(p: Parts): Look {
   const r = (n: number) => Math.floor(Math.random() * n), cols = Object.keys(p.hairColours);
   return { body: r(p.count.body), eyes: r(p.count.eyes), top: r(p.count.top), bottom: r(p.count.bottom), hair: r(p.count.hair), hairColour: cols[r(cols.length)], acc: Math.random() < 0.4 ? r(p.count.acc) : null };
 }
+
+// Bath time. 'shower': just the body and hair (the shower steam in the room hides the body). 'towel': out of the shower,
+// a bath towel wrapped from the armpits to mid-thigh and a second towel twisted round the hair, drawn pixel by pixel on
+// every frame of the sheet so it walks, turns and sits like clothes do.
+const TW = [247, 241, 234], TS = [226, 214, 204], TP = [233, 184, 196], TO = [74, 60, 64];
+export function bathSheet(p: Parts, l: Look, kind: 'shower' | 'towel'): HTMLCanvasElement {
+  const bare = { ...l, top: -1, bottom: -1, acc: null, hair: kind === 'towel' ? -1 : l.hair };
+  const c = compose(p, bare); if (kind === 'shower') return c;
+  const x = c.getContext('2d')!, d = x.getImageData(0, 0, 384, 64), a = d.data;
+  const at = (px: number, py: number) => (py * 384 + px) * 4;
+  const on = (px: number, py: number) => px >= 0 && px < 384 && py >= 0 && py < 64 && a[at(px, py) + 3] > 0;
+  const put = (px: number, py: number, col: number[]) => { const i = at(px, py); a[i] = col[0]; a[i + 1] = col[1]; a[i + 2] = col[2]; a[i + 3] = 255; };
+  for (let f = 0; f < 48; f++) {
+    const fx = (f % 24) * 16, fy = Math.floor(f / 24) * 32, dir = Math.floor((f % 24) / 6), side = dir === 0 || dir === 2;
+    const span = (r: number) => { let lo = 99, hi = -1; for (let cx = 0; cx < 16; cx++) if (on(fx + cx, fy + r)) { lo = Math.min(lo, cx); hi = Math.max(hi, cx); } return [lo, hi]; };
+    // the body towel: rows 24-29, inside the arms when seen from the front or back
+    let top = 24; while (top < 31 && span(top)[1] < 0) top++;
+    for (let r = top; r <= 29; r++) {
+      let [lo, hi] = span(r); if (hi < 0) continue;
+      if (!side && hi - lo > 8) { lo += 1; hi -= 1; }
+      if (r >= 28) { lo = Math.max(lo, span(27)[0] + (side ? 0 : 1)); hi = Math.min(Math.max(hi, span(27)[1] - (side ? 0 : 1)), span(27)[1]); }
+      for (let cx = lo; cx <= hi; cx++) put(fx + cx, fy + r, r === top || r === 29 || cx === lo || cx === hi ? TO : r === top + 1 ? TP : r === 28 ? TS : TW);
+    }
+    if (!side) { put(fx + 9, fy + top + 2, TS); put(fx + 9, fy + top + 3, TS); }   // where the towel is tucked in
+    // the hair towel: wrapped snugly round the head, rounded on top, with a diagonal fold and a little twisted bun.
+    // Seen from behind it covers the whole back of the head; from the side, the back half comes further down.
+    let ht = 0; while (ht < 31 && span(ht)[1] < 0) ht++;
+    const back = dir === 1, rows = back ? 9 : 6;
+    for (let r = ht - 1; r <= ht + rows; r++) {
+      const [lo0, hi0] = span(Math.max(r, ht + 3)); if (hi0 < 0) continue;
+      const inset = r === ht - 1 ? 2 : r === ht ? 1 : 0, lo = lo0 + inset, hi = hi0 - inset;
+      let a0 = lo, a1 = hi;
+      if (side && r > ht + 4) { if (dir === 0) a1 = lo + Math.floor((hi - lo) / 2); else a0 = hi - Math.floor((hi - lo) / 2); }   // the back half only
+      for (let cx = a0; cx <= a1; cx++) {
+        const edge = r === ht - 1 || cx === a0 || cx === a1 || r === ht + rows;
+        const fold = !back && cx - lo === (ht + rows - r) + 2 && r > ht;   // a diagonal fold across the front
+        put(fx + cx, fy + r, edge ? TO : r === ht + rows - 1 || fold ? TS : TW);
+      }
+    }
+    const kx = dir === 0 ? 4 : dir === 2 ? 9 : 6;    // the twisted bun, toward the back of the head when side-on
+    for (const [dx, dy, col] of [[1, -3, TO], [2, -3, TO], [0, -2, TO], [1, -2, TW], [2, -2, TS], [3, -2, TO]] as [number, number, number[]][]) put(fx + kx + dx, fy + ht + dy, col);
+  }
+  x.putImageData(d, 0, 0); return c;
+}
