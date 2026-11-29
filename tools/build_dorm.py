@@ -108,6 +108,6 @@ for y in range(H):
     labels.append(row); occ.append(orow)
 edges = [list(mt(6, iy)) for iy in range(0, 5)] + [list(mt(3, 8)), list(mt(3, 10)), list(mt(3, 11))]
 json.dump({'w': W, 'h': H, 'tile': 16, 'scale': 3, 'labels': labels, 'occ': occ, 'front': ['0' * W] * H, 'edges': edges, 'edgesY': [],
-           'view': [OX * 16, OY * 16, FW * 16, FH * 16], 'props': {'mat': [MAT_AT[0], MAT_AT[1]]}}, open('/home/claude/game/public/assets/office_home.json', 'w'))
+           'view': [OX * 16, OY * 16, FW * 16, FH * 16], 'props': {'mat': [MAT_AT[0], MAT_AT[1]], 'tv': list(TV_AT)}}, open('/home/claude/game/public/assets/office_home.json', 'w'))
 print('\n'.join(labels[OY:OY + FH]))
 Image.open('/tmp/dorm_shell.png').crop((fx0 - 8, fy0 - 8, fx1 + 8, fy1 + 8)).resize(((fx1 - fx0 + 17) * 3, (fy1 - fy0 + 17) * 3), Image.NEAREST).save('/tmp/dorm_prev.png')

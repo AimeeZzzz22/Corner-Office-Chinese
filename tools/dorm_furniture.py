@@ -29,7 +29,7 @@ def rug(x0, y0, x1, y1, fill, edge, inner=None, fringe=True, oval=False):
         if fringe:
             for x in range(1, w, 2): R.px(x, 0, edge); R.px(x, h, edge)
     put(R.im, x0, y0)
-bx, by = int(IX + 2.5 * 16), int(IY + 1.5 * 16); rug(bx, by, bx + 47, by + 39, hx('f2dcd5'), hx('d8b2a6'), hx('e7c4b8'), oval=True)        # bedroom rug
+bx, by = int(IX + 1.75 * 16), int(IY + 1.25 * 16); rug(bx, by, bx + 47, by + 39, hx('f2dcd5'), hx('d8b2a6'), hx('e7c4b8'), oval=True)        # bedroom rug
 lx, ly = T(10, 1); rug(lx + 8, ly + 8, lx + 8 + 80, ly + 8 + 64, hx('efe3cf'), hx('b5835f'), hx('c99f7f'))   # living room
 kx, ky = T(12, 9); rug(kx, ky + 2, kx + 63, ky + 13, hx('a9b9c9'), hx('6d7f91'), None)                             # kitchen runner
 for i in range(5): P.hl(kx + 2, kx + 61, ky + 4 + i * 2, hx('c4d0dc') if i % 2 else hx('a9b9c9'))
@@ -104,6 +104,7 @@ for xx in (16, 32): TVC.vl(xx, 33, 44, WOODOL)
 for xx in (8, 24, 40): TVC.hl(xx - 1, xx + 1, 38, hx('e9d39a'))
 TVC.box(3, 25, 9, 31, hx('3a3c44'), hx('15161a')); TVC.box(38, 25, 44, 31, hx('5a8f52'), hx('2f5a2a'))
 put(TVC.im, x, y - 30); solid((11, 0), (12, 0), (13, 0), (14, 0))
+TV_AT = (x + 4, y - 28, 40, 22)                                                          # the screen: the game plays a loop on it
 x, y = Tf(15, 0); put(sp('l', 1), x - 6, y - 18, 0); solid((15, 0))
 # coffee table on the rug, sofa facing the TV with its back to the kitchen wall, lamp and side table either end
 x, y = Tf(11.75, 3.25); CT = pic(40, 22)

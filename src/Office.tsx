@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from './lang';
 import { COWORKERS, Company, CoworkerId, HomeAct } from './data';
+import { drawTvLoop } from './tvLoop';
 import { officeClock } from './clock';
 import { gEmit } from './Guide';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 const T = 16, S = 3;                        // tile size in map pixels, art scale
 export type Tile = [number, number];
-interface Grid { w: number; h: number; props?: Record<string, [number, number]>; walk: string[]; base: number[][]; wallE: Set<number>; wallS: Set<number> }   // base: ground row of the object covering a tile; wallE: thin wall on a tile's right edge
+interface Grid { w: number; h: number; props?: Record<string, number[]>; walk: string[]; base: number[][]; wallE: Set<number>; wallS: Set<number> }   // base: ground row of the object covering a tile; wallE: thin wall on a tile's right edge
 // The map file: one label per tile. '#' wall (fixed), 'S' solid, 'T' tall (walk behind it), '.' free floor.
-export interface MapFile { w: number; h: number; labels: string[]; occ: string[]; front: string[]; edges?: [number, number][]; edgesY?: [number, number][]; view?: [number, number, number, number]; props?: Record<string, [number, number]> }   // view: map-px box the camera frames (a small flat inside the big canvas); edges: thin wall on a tile's right side; edgesY: on its bottom side
+export interface MapFile { w: number; h: number; labels: string[]; occ: string[]; front: string[]; edges?: [number, number][]; edgesY?: [number, number][]; view?: [number, number, number, number]; props?: Record<string, number[]> }   // view: map-px box the camera frames (a small flat inside the big canvas); edges: thin wall on a tile's right side; edgesY: on its bottom side
 function derive(m: MapFile, labels: string[]): Grid {
   const walk = labels.map((r) => [...r].map((c) => (c === '.' || c === 'T' ? '1' : '0')).join(''));
   const base = labels.map((r, y) => [...r].map((c, x) => {
@@ -448,6 +449,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       else if (giftGone && extrasRef.current?.surprise) { bg = bgImg; over = overImg; giftGone = false; }   // a new gift (replayed onboarding)
       ctx.globalAlpha = 1; ctx.drawImage(bg, 0, 0);
       const wk = co.acts?.find((a) => a.key === 'workout');
+      if (g.props?.tv) { const [tx0, ty0, tw0, th0] = g.props.tv as unknown as number[]; drawTvLoop(ctx, tx0 * S, ty0 * S, tw0 * S, th0 * S, t); ctx.imageSmoothingEnabled = false; }
       if (matImg?.complete && wk && g.props?.mat && p.cur[0] === wk.stand[0] && p.cur[1] === wk.stand[1] && !p.path.length) ctx.drawImage(matImg, g.props.mat[0] * S, g.props.mat[1] * S);
       if (editRef.current && rowsRef.current) {     // label editor: colour every tile by its label
         const col: Record<string, string> = { '#': 'rgba(40,30,40,.55)', S: 'rgba(230,50,50,.45)', T: 'rgba(255,210,0,.6)', '.': 'rgba(60,200,90,.35)' };
