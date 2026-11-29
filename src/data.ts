@@ -121,7 +121,7 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
   acts: [
     { key: 'cook', name: t('Kitchen', '厨房'), at: [344, 222], stand: [21, 15] },
     { key: 'read', name: t('Sofa', '沙发'), at: [336, 180], stand: [20, 11] },
-    { key: 'study', name: t('My desk', '我的书桌'), at: [144, 92], stand: [9, 7] },
+    { key: 'study', name: t('My desk', '我的书桌'), at: [144, 92], stand: [8, 7] },
     { key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [248, 140], stand: [15, 9] },
     { key: 'door', name: t('Front door', '大门'), at: [216, 280], stand: [13, 17] },
   ] };
