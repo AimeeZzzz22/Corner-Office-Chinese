@@ -127,7 +127,7 @@ export default function App() {
   useEffect(() => {   // during the day: at 17:00 sharp you clock out and ride home
     if (!settled || (s.phase !== 'free' && s.phase !== 'desk') || !quiet) return;
     const check = () => { if (!officeOpen()) { setMenu(null); setGoHomeFresh(false); setEvening(true); up({ phase: 'home' }); } };
-    check(); const id = setInterval(check, 15000); return () => clearInterval(id);
+    const id = setInterval(check, 15000); return () => clearInterval(id);   // only while you're playing: opening the game after hours goes straight home
   }, [settled, s.phase, quiet]);
   const [openNote, setOpenNote] = useState(false);
   useEffect(() => {   // at home when 8:00 comes round

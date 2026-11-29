@@ -113,17 +113,17 @@ export const COMPANIES: Record<CompanyId, Company> = {
     food: { name: t('Kitchen counter', '厨房吧台'), at: [112, 274], stand: [6, 19] }, fridge: { name: t('The fridge', '冰箱'), at: [136, 268], stand: [8, 19] }, surprise: { name: t('A gift for you!', '给你的礼物！'), at: [184, 214], stand: [11, 14] } },   // on the coffee table by the green chairs
 };
 
-// The player's flat (public/assets/office_home.*, built by tools/build_home_map.py). Open outside office hours.
+// The company dorm, a 50 m² one-bedroom (public/assets/office_home.*, built by tools/build_dorm.py). Open outside office hours.
 // It reuses the office walking engine: no coworkers, and the bubbles are things to do at home.
 const NOWHERE: GameSpot = { name: '', at: [-999, -999], stand: [-1, -1] };
-export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), role: '', people: [], host: 'mei', start: [15, 20], games: [],
+export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), role: '', people: [], host: 'mei', start: [13, 17], games: [],
   pc: { at: [-999, -999], stand: [-1, -1], desk: [0, 0, 0, 0] }, places: {}, food: NOWHERE, fridge: NOWHERE, surprise: NOWHERE,
   acts: [
-    { key: 'cook', name: t('Kitchen', '厨房'), at: [104, 100], stand: [6, 5] },
-    { key: 'read', name: t('Bookshelf', '书架'), at: [312, 56], stand: [19, 5] },
-    { key: 'study', name: t('My desk', '我的书桌'), at: [376, 60], stand: [25, 5] },
-    { key: 'workout', name: t('Workout corner', '健身角'), at: [72, 266], stand: [4, 17] },
-    { key: 'door', name: t('Front door', '大门'), at: [256, 330], stand: [15, 20] },
+    { key: 'cook', name: t('Kitchen', '厨房'), at: [344, 222], stand: [21, 15] },
+    { key: 'read', name: t('Sofa', '沙发'), at: [346, 124], stand: [20, 8] },
+    { key: 'study', name: t('My desk', '我的书桌'), at: [224, 92], stand: [14, 7] },
+    { key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [376, 126], stand: [23, 8] },
+    { key: 'door', name: t('Front door', '大门'), at: [216, 280], stand: [13, 17] },
   ] };
 // office hours: 8:00 to 17:00, every day (weekends are optional and pay 1.5x)
 export const OPEN_H = 8, CLOSE_H = 17;

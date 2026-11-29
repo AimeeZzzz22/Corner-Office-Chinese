@@ -9,7 +9,7 @@ const T = 16, S = 3;                        // tile size in map pixels, art scal
 export type Tile = [number, number];
 interface Grid { w: number; h: number; walk: string[]; base: number[][]; wallE: Set<number>; wallS: Set<number> }   // base: ground row of the object covering a tile; wallE: thin wall on a tile's right edge
 // The map file: one label per tile. '#' wall (fixed), 'S' solid, 'T' tall (walk behind it), '.' free floor.
-export interface MapFile { w: number; h: number; labels: string[]; occ: string[]; front: string[]; edges?: [number, number][]; edgesY?: [number, number][] }   // edges: thin wall on a tile's right side; edgesY: on its bottom side
+export interface MapFile { w: number; h: number; labels: string[]; occ: string[]; front: string[]; edges?: [number, number][]; edgesY?: [number, number][]; view?: [number, number, number, number] }   // view: map-px box the camera frames (a small flat inside the big canvas); edges: thin wall on a tile's right side; edgesY: on its bottom side
 function derive(m: MapFile, labels: string[]): Grid {
   const walk = labels.map((r) => [...r].map((c) => (c === '.' || c === 'T' ? '1' : '0')).join(''));
   const base = labels.map((r, y) => [...r].map((c, x) => {
@@ -131,6 +131,7 @@ function frame([zx, zy, zw, zh]: [number, number, number, number]) {
   return clampCam(z, (zx + zw / 2) * K, (zy + zh / 2) * K, zy + zh / 2 > 190 ? 470 : 250);
 }
 const follow = (mx: number, my: number) => clampCam(2.2, mx * K, my * K, 360);
+const fitView = ([x, y, w, h]: [number, number, number, number]) => clampCam(Math.min(1260 / (w * K), 706 / (h * K)), (x + w / 2) * K, (y + h / 2) * K, 360);
 export default function Office({ onCoworker, frozen, menu, editing, labels, onLabels, co, playerSheet, tour, onPc, onTourArrive, clockScale, startAt, goDesk, goBoss, onBoss, extras, onSpot, onAct, actLabel = () => '' }: OfficeProps) {
   const bossRef = useRef<CoworkerId | null>(null), onBossRef = useRef(onBoss); onBossRef.current = onBoss;
   const viaRef = useRef<string | null>(null), withRef = useRef<{ id: CoworkerId; target: Tile; t: number } | null>(null);
@@ -159,6 +160,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
   const menuRef = useRef(menu); menuRef.current = menu;
 
   useEffect(() => { fetch(A + `office_${co.id}.json`).then((r) => r.json()).then(setMap); }, [co.id]);
+  const mapView = useRef<MapFile['view']>(undefined); mapView.current = map?.view;
 
   useEffect(() => {
     if (!grid) return;
@@ -429,6 +431,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       }
       if (innerRef.current) {
         let tz = 1, tx = 0, ty = 0;
+        if (mapView.current) ({ z: tz, tx, ty } = fitView(mapView.current));
         if (trA && trA.stop >= 0 && hostA) {
           if (trA.arrived) ({ z: tz, tx, ty } = frame(trA.zone));
           else ({ z: tz, tx, ty } = follow((hostA.x + p.x) / 2, (hostA.y + p.y) / 2));
