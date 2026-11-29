@@ -58,7 +58,7 @@ cap(fx0, fy1 - 15, fx1, fy1)            # bottom
 P.rect(fx0 + 12, fy0 + 12, fx1 - 12, fy0 + 15, CAP)
 # windows on the top wall (frame, sky, curtains)
 def window(ix, w, curtain):
-    x0 = T(ix, 0)[0] + 2; x1 = x0 + w * 16 - 5; y0 = IY - 29; y1 = IY - 8
+    x0 = T(ix, 0)[0] + (6 if ix == 0 else 2); x1 = x0 + w * 16 - 5; y0 = IY - 29; y1 = IY - 8
     P.box(x0, y0, x1, y1, hx('9fd0ea'), hx('6d5a4e'))
     P.rect(x0 + 1, y0 + 1, x1 - 1, y0 + 6, hx('bfe3f3'))
     P.vl((x0 + x1) // 2, y0, y1, hx('6d5a4e')); P.hl(x0, x1, (y0 + y1) // 2 + 2, hx('6d5a4e'))
@@ -66,8 +66,8 @@ def window(ix, w, curtain):
     for cx in (x0 - 3, x1 - 1):
         P.rect(cx, y0 - 2, cx + 4, y1, curtain); P.vl(cx + 2, y0 - 1, y1, hx('ffffff', 70))
     P.hl(x0 - 5, x1 + 5, y0 - 3, hx('8a6f5c'))   # rail
-window(4, 3, hx('e8c7a0'))      # bedroom, over the desk
-window(13, 2, hx('d9a7a0'))     # living room, beside the TV
+window(0, 2, hx('e8c7a0'))      # bedroom, over the desk
+window(7, 2, hx('d9a7a0'))      # living room, over the fitness corner
 # ---- interior walls: a cap line plus a short wallpaper face where the wall runs left-right
 def hwall(ix0, ix1, iy, face):
     x0, x1 = T(ix0, 0)[0], T(ix1, 0)[0] + 15; y = T(0, iy)[1]
@@ -85,7 +85,7 @@ def daylight(ix, w):
     for k in range(26):
         a = max(0, 34 - k)
         P.hl(x0 - k // 3, x1 + k // 3, IY + k, hx('fff3c4', a))
-daylight(4, 3); daylight(13, 2)
+daylight(0, 2); daylight(7, 2)
 exec(open('/home/claude/game/tools/dorm_furniture.py').read())
 img.save('/tmp/dorm_shell.png')
 # ---- export: picture, over layer, walk grid (3x like the offices)

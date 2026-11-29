@@ -120,9 +120,9 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
   pc: { at: [-999, -999], stand: [-1, -1], desk: [0, 0, 0, 0] }, places: {}, food: NOWHERE, fridge: NOWHERE, surprise: NOWHERE,
   acts: [
     { key: 'cook', name: t('Kitchen', '厨房'), at: [344, 222], stand: [21, 15] },
-    { key: 'read', name: t('Sofa', '沙发'), at: [304, 160], stand: [18, 9] },
-    { key: 'study', name: t('My desk', '我的书桌'), at: [208, 92], stand: [12, 7] },
-    { key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [360, 132], stand: [22, 9] },
+    { key: 'read', name: t('Sofa', '沙发'), at: [336, 180], stand: [20, 11] },
+    { key: 'study', name: t('My desk', '我的书桌'), at: [144, 92], stand: [9, 7] },
+    { key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [248, 140], stand: [15, 9] },
     { key: 'door', name: t('Front door', '大门'), at: [216, 280], stand: [13, 17] },
   ] };
 // office hours: 8:00 to 17:00, every day (weekends are optional and pay 1.5x)

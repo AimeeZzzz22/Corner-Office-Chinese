@@ -29,110 +29,104 @@ def rug(x0, y0, x1, y1, fill, edge, inner=None, fringe=True, oval=False):
         if fringe:
             for x in range(1, w, 2): R.px(x, 0, edge); R.px(x, h, edge)
     put(R.im, x0, y0)
-bx, by = T(0, 2); rug(bx + 2, by + 2, bx + 40, by + 46, hx('f2dcd5'), hx('d8b2a6'), hx('e7c4b8'), oval=True)        # by the foot of the bed
-lx, ly = T(8, 1); rug(lx + 4, ly + 2, lx + 5 * 16 + 2, ly + 4 * 16 + 8, hx('efe3cf'), hx('b5835f'), hx('c99f7f'))   # living room
+bx, by = T(4, 4); rug(bx + 1, by + 1, bx + 39, by + 46, hx('f2dcd5'), hx('d8b2a6'), hx('e7c4b8'), oval=True)        # at the foot of the bed
+lx, ly = T(10, 2); rug(lx + 8, ly, lx + 8 + 80, ly + 64, hx('efe3cf'), hx('b5835f'), hx('c99f7f'))   # living room
 kx, ky = T(12, 9); rug(kx, ky + 2, kx + 63, ky + 13, hx('a9b9c9'), hx('6d7f91'), None)                             # kitchen runner
 for i in range(5): P.hl(kx + 2, kx + 61, ky + 4 + i * 2, hx('c4d0dc') if i % 2 else hx('a9b9c9'))
 ex, ey = T(5, 11); rug(ex - 2, ey + 4, ex + 17, ey + 14, hx('8f7a5e'), hx('5e4c3a'), None, fringe=False)         # door mat
 P.text(ex + 1, ey + 7, 'HI', hx('d9c7a4'))
 mx_, my_ = T(1, 10); rug(mx_ + 2, my_ + 3, mx_ + 29, my_ + 13, hx('f3e0ea'), hx('caa3b6'), None, fringe=False)      # bath mat
 
-# ---------------------------------------------------------------- bedroom
-# along the top wall, all facing the room: wardrobe, standing mirror, a plant, the desk under the window
-x, y = T(0, 0); put(sp('l', 12), x + 2, y - 23, 0); solid((0, 0), (1, 0))
-x, y = T(2, 0); put(sp('l', 86), x - 2, y - 18, 0); solid((2, 0))
-x, y = T(3, 0); put(sp('l', 83), x - 3, y - 16, 0); solid((3, 0))
-x, y = T(4, 0); D = pic(32, 22)
+# ---------------------------------------------------------------- bedroom (layout from the user's editor)
+def Tf(fx, fy): return int(round(IX + fx * 16)), int(round(IY + fy * 16))
+# desk under the window in the corner, chair in front of it
+x, y = Tf(0, 0); D = pic(32, 22)
 D.box(0, 6, 31, 11, OAK, WOODOL, OAKHI, OAKSH); D.vl(1, 12, 21, WOODOL); D.vl(30, 12, 21, WOODOL); D.vl(2, 12, 21, OAKSH); D.vl(29, 12, 21, OAKSH)
-D.box(3, 12, 14, 18, OAKSH, WOODOL, OAK); D.hl(7, 10, 15, WOODOL)                       # drawer
+D.box(17, 12, 28, 18, OAKSH, WOODOL, OAK); D.hl(21, 24, 15, WOODOL)                     # drawer
 D.box(9, 0, 20, 6, hx('3d4452'), hx('262b35')); D.rect(10, 1, 19, 5, hx('8fd0f0')); D.hl(10, 19, 1, hx('c9ecfb'))   # laptop
 D.box(8, 6, 21, 8, hx('b9bec8'), hx('6d7380'))
 D.vl(25, 0, 6, hx('2d2a2a')); D.box(23, 0, 28, 2, hx('2d2a2a')); D.px(26, 3, hx('fff1b8'))   # lamp
 D.box(3, 3, 6, 7, hx('ffffff'), hx('8b8b8b')); D.px(7, 4, hx('8b8b8b'))                 # mug
-D.box(27, 4, 30, 7, hx('c46a4a'), hx('7d3a2a')); D.px(28, 2, hx('5d9a4a')); D.px(29, 1, hx('5d9a4a')); D.px(27, 3, hx('5d9a4a'))
-put(D.im, x, y - 6); solid((4, 0), (5, 0))
+put(D.im, x + 1, y - 6); solid((0, 0), (1, 0))
 C = pic(14, 18)                                                                         # desk chair, seen from behind
 C.box(1, 0, 12, 8, hx('8e9aa8'), hx('4a5260'), hx('a9b4c0')); C.box(0, 8, 13, 12, hx('7b8796'), hx('4a5260'))
 C.vl(6, 13, 15, hx('3a3f48')); C.hl(2, 11, 16, hx('3a3f48')); C.px(2, 17, hx('3a3f48')); C.px(11, 17, hx('3a3f48'))
-put(C.im, x + 1, y + 12, 6)                                                             # you sit here to study
-# double bed lying across the room, headboard against the right-hand wall (rows 2-4); a nightstand above it
-x, y = T(3, 2); B = pic(66, 48)
-B.box(59, 0, 65, 47, hx('cdb08e'), OL, hx('dfc6a6'), hx('b39470'))                     # upholstered headboard
-for yy in range(5, 44, 6): B.px(62, yy, hx('a88a68'))
-B.box(0, 2, 60, 47, WOOD, WOODOL)                                                       # frame
-B.box(2, 3, 58, 44, hx('f7f3ec'), hx('cfc6b8'))                                         # sheet
-for py0 in (5, 25):                                                                     # pillows at the head
-    B.box(45, py0, 56, py0 + 16, hx('ffffff'), hx('c8bfb2'), None, hx('e8e2d8'))
-B.box(1, 3, 42, 44, hx('d99a7e'), hx('8c5a48'), hx('e8b39b'), hx('bf7f64'))             # duvet
-B.rect(39, 4, 42, 43, hx('f7f3ec')); B.vl(38, 4, 43, hx('cfc6b8'))                      # sheet folded over
-for xx in range(6, 36, 6): B.vl(xx, 5, 42, hx('cc8a6e'))
-B.box(1, 3, 10, 44, hx('e3b552'), hx('9a7428'), hx('f0cc78'))                           # knitted throw at the foot
-for yy in range(5, 43, 4): B.hl(2, 9, yy, hx('cf9f3c'))
-B.box(0, 44, 60, 47, WOODSH, WOODOL, WOOD)
-put(B.im, x - 2, y - 4)
-solid(*[(ix, iy) for ix in range(3, 7) for iy in range(2, 5)])
-x, y = T(6, 1); put(sp('l', 63), x + 1, y - 2); solid((6, 1))
-L = pic(9, 11); L.box(1, 0, 7, 5, hx('f6e7c3'), hx('b49a6a'), hx('fff6dc')); L.vl(4, 6, 9, hx('6e5a48')); L.box(2, 9, 6, 10, hx('6e5a48'))
-put(L.im, x + 4, y - 7)
-# laundry basket in the far corner
-x, y = T(0, 6); K = pic(14, 14)
+x, y = Tf(1, 1); put(C.im, x + 1, y - 4, 6)                                              # you sit here to study
+# laundry basket, standing mirror and the wardrobe along the top wall
+x, y = Tf(2.75, 0); K = pic(14, 14)
 K.ellipse(7, 8, 6, 5, hx('d8b98a'), hx('8a6a42'))
 for xx in range(2, 13, 3): K.vl(xx, 6, 12, hx('c3a274'))
 K.ellipse(7, 5, 5, 2, hx('f3ede2')); K.px(5, 4, hx('9fb7c9')); K.px(8, 3, hx('d99a7e'))
-put(K.im, x + 1, y + 1); solid((0, 6))
+put(K.im, x + 1, y); solid((3, 0))
+x, y = Tf(3.75, 0); put(sp('l', 86), x - 2, y - 18, 0); solid((4, 0))
+x, y = Tf(5, 0); put(sp('l', 12), x + 2, y - 23, 0); solid((5, 0), (6, 0))
+# double bed against the left wall (headboard left, foot to the right), nightstand beside the headboard
+x, y = Tf(0, 4); B = pic(66, 48)
+B.box(59, 0, 65, 47, hx('cdb08e'), OL, hx('dfc6a6'), hx('b39470'))
+for yy in range(5, 44, 6): B.px(62, yy, hx('a88a68'))
+B.box(0, 2, 60, 47, WOOD, WOODOL)
+B.box(2, 3, 58, 44, hx('f7f3ec'), hx('cfc6b8'))
+for py0 in (5, 25): B.box(45, py0, 56, py0 + 16, hx('ffffff'), hx('c8bfb2'), None, hx('e8e2d8'))
+B.box(1, 3, 42, 44, hx('d99a7e'), hx('8c5a48'), hx('e8b39b'), hx('bf7f64'))
+B.rect(39, 4, 42, 43, hx('f7f3ec')); B.vl(38, 4, 43, hx('cfc6b8'))
+for xx in range(6, 36, 6): B.vl(xx, 5, 42, hx('cc8a6e'))
+B.box(1, 3, 10, 44, hx('e3b552'), hx('9a7428'), hx('f0cc78'))
+for yy in range(5, 43, 4): B.hl(2, 9, yy, hx('cf9f3c'))
+B.box(0, 44, 60, 47, WOODSH, WOODOL, WOOD)
+put(B.im.transpose(Image.FLIP_LEFT_RIGHT), x, y - 4)
+solid(*[(ix, iy) for ix in range(0, 4) for iy in range(4, 7)])
+x, y = Tf(0, 3); put(sp('l', 63), x + 1, y - 2); solid((0, 3))
+L = pic(9, 11); L.box(1, 0, 7, 5, hx('f6e7c3'), hx('b49a6a'), hx('fff6dc')); L.vl(4, 6, 9, hx('6e5a48')); L.box(2, 9, 6, 10, hx('6e5a48'))
+put(L.im, x + 4, y - 7)
+x, y = Tf(6, 4); put(sp('l', 83), x - 3, y - 16, 18); solid((6, 4)); front((6, 3))        # plant by the door
 
 # ---------------------------------------------------------------- living room
-# TV on a low cabinet against the top wall, facing the sofa
-x, y = T(10, 0); TVC = pic(48, 46)
-TVC.box(2, 0, 45, 25, hx('2b2d33'), hx('15161a'))                                       # the TV on the wall
-TVC.rect(4, 2, 43, 23, hx('3f6f96')); TVC.rect(4, 2, 43, 8, hx('5d8fb8')); TVC.hl(4, 43, 2, hx('8fc0e0'))
-for k in range(6): TVC.px(8 + k * 6, 16 + k % 2, hx('9fd4b0'))                          # something playing
-TVC.box(0, 30, 47, 45, WOOD, WOODOL, WOODHI, WOODSH)                                    # low cabinet
-for xx in (16, 32): TVC.vl(xx, 33, 44, WOODOL)
-for xx in (8, 24, 40): TVC.hl(xx - 1, xx + 1, 38, hx('e9d39a'))
-TVC.box(3, 25, 9, 31, hx('3a3c44'), hx('15161a')); TVC.box(38, 25, 44, 31, hx('5a8f52'), hx('2f5a2a'))   # speaker, plant
-put(TVC.im, x, y - 30); solid((10, 0), (11, 0), (12, 0))
-# bookshelf in the left corner, a floor lamp next to the TV
-x, y = T(7, 0); put(sp('l', 93, (0, 0, 32, 34)), x, y - 20, 0); solid((7, 0), (8, 0))
-x, y = T(9, 0); FL = pic(14, 38)
-FL.box(1, 0, 12, 10, hx('f6e7c3'), hx('b49a6a'), hx('fff6dc'), hx('e6cf9f'))             # shade
-FL.vl(6, 11, 33, hx('6e5a48')); FL.vl(7, 11, 33, hx('8a7462'))                           # pole
-FL.box(2, 33, 11, 36, hx('6e5a48'), hx('3e3028'))                                       # base
-put(FL.im, x + 1, y - 22, 0); solid((9, 0))
-# coffee table, long side to the room
-x, y = T(9, 2); CT = pic(40, 26)
-CT.box(0, 0, 39, 16, OAK, WOODOL, OAKHI, OAKSH); CT.vl(2, 17, 22, WOODOL); CT.vl(37, 17, 22, WOODOL)
-CT.box(4, 3, 13, 9, hx('5d7fa8'), hx('34507a')); CT.box(5, 2, 14, 8, hx('d9a7a0'), hx('8c5a48'))     # books
-CT.box(26, 4, 29, 8, hx('ffffff'), hx('8b8b8b')); CT.box(18, 9, 23, 11, hx('3a3c44'))                # mug, remote
-CT.ellipse(32, 11, 3, 2, hx('e3b552'), hx('9a7428'))
-put(CT.im, x + 4, y + 2); solid((9, 2), (10, 2), (11, 2))
-# three-seat sofa at the bottom of the rug, its back to us, facing the TV
-x, y = T(9, 4); SF = pic(66, 30)
-G, GHI, GSH, GOL = hx('9aa6b6'), hx('b3bdca'), hx('7d8899'), hx('3e4656')
-for k in range(3): SF.box(7 + k * 17, 1, 23 + k * 17, 12, G, GOL, GHI, GSH)                # seat cushions (seen over the back)
-SF.box(0, 0, 7, 26, G, GOL, GHI, GSH); SF.box(58, 0, 65, 26, G, GOL, GHI, GSH)           # arms
-SF.box(5, 11, 60, 26, GSH, GOL, G)                                                      # the back, facing us
-SF.hl(6, 59, 13, GHI); SF.hl(6, 59, 25, hx('6a7484'))
-SF.box(12, 3, 19, 9, hx('e3b552'), hx('9a7428')); SF.box(46, 3, 53, 9, hx('d99a7e'), hx('8c5a48'))   # cushions
-for yy in (27, 28): SF.hl(2, 63, yy, hx('2b2f38', 80))
-put(SF.im, x - 2, y + 2); solid((9, 4), (10, 4), (11, 4), (12, 4))
-# side table with a lamp at the sofa's end
-x, y = T(13, 4); S2 = pic(14, 12); S2.box(1, 2, 12, 11, OAK, WOODOL, OAKHI, OAKSH); put(S2.im, x + 1, y + 5)
-put(sp('l', 38), x + 2, y - 5); solid((13, 4))
-# fitness corner on the right: a rolled-up yoga mat (it unrolls when you work out), weights, a palm
-x, y = T(14, 1); RM = pic(10, 18)
-RM.box(1, 1, 8, 16, hx('9b8ce0'), hx('5b4c9c'), hx('b8acf0'), hx('7f70c8'))
-RM.ellipse(4, 2, 3, 2, hx('b8acf0'), hx('5b4c9c')); RM.px(4, 2, hx('7f70c8')); RM.hl(1, 8, 9, hx('5b4c9c'))
-put(RM.im, x + 3, y - 4); solid((14, 1))
+# fitness corner by the window: weights, and the yoga mat rolled up (it unrolls when you step on to work out)
 DB = pic(14, 14)
 for k in (1, 8):
     DB.box(1, k, 3, k + 4, hx('3c4350'), OL); DB.box(10, k, 12, k + 4, hx('3c4350'), OL); DB.hl(4, 9, k + 2, hx('9aa3ad'))
-put(DB.im, T(15, 3)[0] + 1, T(15, 3)[1] + 1); solid((15, 3))
-x, y = T(15, 0); put(sp('l', 1), x - 6, y - 18, 0); solid((15, 0))
-# the unrolled mat, drawn by the game only while you're standing on it to work out
+x, y = Tf(7, 0); put(DB.im, x + 1, y + 1); solid((7, 0))
+x, y = Tf(7, 2); RM = pic(10, 18)
+RM.box(1, 1, 8, 16, hx('9b8ce0'), hx('5b4c9c'), hx('b8acf0'), hx('7f70c8'))
+RM.ellipse(4, 2, 3, 2, hx('b8acf0'), hx('5b4c9c')); RM.px(4, 2, hx('7f70c8')); RM.hl(1, 8, 9, hx('5b4c9c'))
+put(RM.im, x + 3, y - 4); solid((7, 2))
 UM_ = pic(16, 56); UM_.box(1, 0, 14, 53, hx('9b8ce0'), hx('5b4c9c'), hx('b8acf0'), hx('7f70c8'))
 UM_.hl(2, 13, 52, hx('7f70c8')); UM_.box(1, 50, 14, 55, hx('7f70c8'), hx('5b4c9c'))
-MAT_AT = (T(14, 1)[0], T(14, 1)[1] - 5)
+MAT_AT = (Tf(7, 2)[0], Tf(7, 2)[1] - 5)
+# bookshelf, TV on its cabinet, a palm in the corner
+x, y = Tf(9, 0); put(sp('l', 93, (0, 0, 32, 34)), x, y - 20, 0); solid((9, 0), (10, 0))
+x, y = Tf(11.5, 0); TVC = pic(48, 46)
+TVC.box(2, 0, 45, 25, hx('2b2d33'), hx('15161a'))
+TVC.rect(4, 2, 43, 23, hx('3f6f96')); TVC.rect(4, 2, 43, 8, hx('5d8fb8')); TVC.hl(4, 43, 2, hx('8fc0e0'))
+for k in range(6): TVC.px(8 + k * 6, 16 + k % 2, hx('9fd4b0'))
+TVC.box(0, 30, 47, 45, WOOD, WOODOL, WOODHI, WOODSH)
+for xx in (16, 32): TVC.vl(xx, 33, 44, WOODOL)
+for xx in (8, 24, 40): TVC.hl(xx - 1, xx + 1, 38, hx('e9d39a'))
+TVC.box(3, 25, 9, 31, hx('3a3c44'), hx('15161a')); TVC.box(38, 25, 44, 31, hx('5a8f52'), hx('2f5a2a'))
+put(TVC.im, x, y - 30); solid((11, 0), (12, 0), (13, 0), (14, 0))
+x, y = Tf(15, 0); put(sp('l', 1), x - 6, y - 18, 0); solid((15, 0))
+# coffee table on the rug, sofa facing the TV with its back to the kitchen wall, lamp and side table either end
+x, y = Tf(11.75, 3.75); CT = pic(40, 22)
+CT.box(0, 0, 39, 13, OAK, WOODOL, OAKHI, OAKSH); CT.vl(2, 14, 19, WOODOL); CT.vl(37, 14, 19, WOODOL)
+CT.box(4, 3, 13, 9, hx('5d7fa8'), hx('34507a')); CT.box(5, 2, 14, 8, hx('d9a7a0'), hx('8c5a48'))
+CT.box(26, 4, 29, 8, hx('ffffff'), hx('8b8b8b')); CT.box(18, 8, 23, 10, hx('3a3c44'))
+CT.ellipse(32, 9, 3, 2, hx('e3b552'), hx('9a7428'))
+put(CT.im, x, y); solid((12, 4), (13, 4))
+x, y = Tf(11, 6); SF = pic(66, 30)
+G, GHI, GSH, GOL = hx('9aa6b6'), hx('b3bdca'), hx('7d8899'), hx('3e4656')
+for k in range(3): SF.box(7 + k * 17, 1, 23 + k * 17, 12, G, GOL, GHI, GSH)
+SF.box(0, 0, 7, 26, G, GOL, GHI, GSH); SF.box(58, 0, 65, 26, G, GOL, GHI, GSH)
+SF.box(5, 11, 60, 26, GSH, GOL, G)
+SF.hl(6, 59, 13, GHI); SF.hl(6, 59, 25, hx('6a7484'))
+SF.box(12, 3, 19, 9, hx('e3b552'), hx('9a7428')); SF.box(46, 3, 53, 9, hx('d99a7e'), hx('8c5a48'))
+put(SF.im, x - 1, y - 12, 12); solid((11, 6), (12, 6), (13, 6), (14, 6)); front((11, 5), (12, 5), (13, 5), (14, 5))
+x, y = Tf(10, 6); FL = pic(14, 38)
+FL.box(1, 0, 12, 10, hx('f6e7c3'), hx('b49a6a'), hx('fff6dc'), hx('e6cf9f'))
+FL.vl(6, 11, 33, hx('6e5a48')); FL.vl(7, 11, 33, hx('8a7462'))
+FL.box(2, 33, 11, 36, hx('6e5a48'), hx('3e3028'))
+put(FL.im, x + 1, y - 24, 24); solid((10, 6)); front((10, 5))
+x, y = Tf(15, 6); S2 = pic(14, 12); S2.box(1, 2, 12, 11, OAK, WOODOL, OAKHI, OAKSH); put(S2.im, x + 1, y + 1)
+put(sp('l', 38), x + 2, y - 9); solid((15, 6))
 
 # ---------------------------------------------------------------- kitchen (back wall at row 7, columns 12-15)
 hwall(12, 15, 7, hx('f4f1ec'))
@@ -154,16 +148,16 @@ put(sp('k', 97, (0, 0, 11, 17)), x + 53, y - 13)                                
 # fridge at the end of the wall
 x, y = T(11, 7); put(sp('k', 96, (0, 0, 16, 36)), x, y - 4, 16); solid((11, 8)); front((11, 7))
 # little round table for two with a chair either side, pendant light over it
-x, y = T(9, 10); TB = pic(30, 26)
+x, y = int(IX + 9.75 * 16), T(0, 11)[1]; TB = pic(30, 26)
 TB.ellipse(14, 9, 13, 8, OAK, WOODOL); TB.ellipse(14, 8, 11, 6, OAKHI); TB.ellipse(14, 9, 11, 6, OAK)
 TB.vl(14, 17, 23, WOODOL); TB.hl(9, 19, 24, WOODOL)
 TB.ellipse(10, 8, 3, 2, hx('ffffff'), hx('a8a8a8')); TB.ellipse(19, 9, 3, 2, hx('ffffff'), hx('a8a8a8')); TB.px(14, 5, hx('e3b552'))
-put(TB.im, x + 1, y - 4); solid((9, 10), (10, 10))
-put(sp('k', 43).transpose(Image.FLIP_LEFT_RIGHT), x - 12, y - 8, 8); solid((8, 10))
-put(sp('k', 43), x + 31, y - 8, 8); solid((11, 10))
+put(TB.im, x + 1, y - 10); solid((10, 11), (11, 11))
+put(sp('k', 43).transpose(Image.FLIP_LEFT_RIGHT), x - 12, y - 12, 8); solid((9, 11)); front((9, 10))
+put(sp('k', 43), x + 31, y - 12, 8); solid((12, 11)); front((12, 10))
 # bin and a plant in the corner
-x, y = T(15, 11); BN = pic(10, 12); BN.box(1, 2, 8, 11, hx('c9ced6'), hx('6d7380'), hx('e1e5ea')); BN.box(0, 0, 9, 2, hx('9aa1ab'), hx('6d7380'))
-put(BN.im, x + 3, y + 2); solid((15, 11))
+x, y = T(10, 8); BN = pic(10, 12); BN.box(1, 2, 8, 11, hx('c9ced6'), hx('6d7380'), hx('e1e5ea')); BN.box(0, 0, 9, 2, hx('9aa1ab'), hx('6d7380'))
+put(BN.im, x + 3, y + 2); solid((10, 8))
 x, y = T(7, 11); put(sp('l', 4), x - 2, y - 14, 16); solid((7, 11)); front((7, 10))
 
 # ---------------------------------------------------------------- bathroom
