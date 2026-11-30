@@ -11,6 +11,7 @@ SOLID, FRONT = set(), set()
 def solid(*tiles): SOLID.update(tiles)
 def front(*tiles): FRONT.update(tiles)
 def put(im, x, y, front_h=0):
+    if '_REC' in globals(): _REC.append((im.copy(), x, y))      # tools/editor_sprites.py collects each piece for the layout editor
     img.alpha_composite(im, (x, y))
     if front_h: over.alpha_composite(im.crop((0, 0, im.width, front_h)), (x, y))
 def pic(w, h): return Pic(w, h)

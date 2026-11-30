@@ -191,7 +191,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     const p = me.current;
     // at home: the pet you chose at onboarding has its own day (real time). It sleeps in its bed at night and over lunch,
     // and in between it wanders, comes to sit by you, naps or plays. Click it for a cuddle.
-    const petId = extrasRef.current?.pet, petImg = petId ? img(`ob/pets/${petId}.png`) : null, petPose = petId ? img(`ob/pets/${petId}_poses.png`) : null;
+    const petId = extrasRef.current?.pet, petImg = petId ? img(`ob/pets/${petId}.png`) : null, petPose = petId ? img(`ob/pets/${petId}_home.png`) : null;
     const petOpen = routes(g, co.start), petBed = co.petBed ?? null;
     const petTiles: Tile[] = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.walk[y][x] === '1' && petOpen.pathTo([x, y])) petTiles.push([x, y]);
     const pt0: Tile = petBed ? petOpen.nearest(petBed[0], petBed[1] + 12) : co.start;
@@ -589,15 +589,18 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         if (pet.wasAsleep && !asleep && !pet.anim) pet.anim = { kind: 'stretch', t: 0, then: 'yawn' };   // waking up
         pet.wasAsleep = asleep;
         order.push({ y: onBed ? petBed[1] + 4 : pet.y + 2, draw: () => {
-          const W = 40, H = 50, play = pet.mode === 'play' && !pet.anim, hop = play ? Math.abs(Math.sin(t * 6)) * 4 : 0;
-          // which picture: walking (side, 4 frames), curled up asleep, stretching, yawning, or sitting up facing you
-          let src = petImg, fr = Math.floor(t * 1.2) % 2;
-          if (pet.anim && pet.anim.t >= 0) { src = petPose; fr = pet.anim.kind === 'stretch' ? 6 + (pet.anim.t < 0.8 ? 0 : 1) : 8 + (pet.anim.t > 0.35 && pet.anim.t < 1.15 ? 1 : 0); }
-          else if (pet.mode === 'walk') { src = petPose; fr = Math.floor(t * (/bunny|frog/.test(petId ?? '') ? 5 : /hamster/.test(petId ?? '') ? 11 : 8)) % 4; }   // hoppers hop slower, the hamster scurries
-          else if (asleep) { src = petPose; fr = 4 + (Math.floor(t * 0.7) % 2); }
+          // side-on sheet (tools/pet_home.py), 24x18 cells drawn at 2 canvas px a pixel: 0-1 stand/blink, 2-5 move,
+          // 6 lying awake, 7-8 asleep, 9-10 stretch, 11-12 yawn
+          const W = 48, H = 36, play = pet.mode === 'play' && !pet.anim, hop = play ? Math.abs(Math.sin(t * 6)) * 4 : 0;
+          const src = petPose;
+          let fr = Math.floor(t * 0.5) % 6 === 0 && (t * 0.5) % 1 < 0.15 ? 1 : 0;     // stand, with a blink now and then
+          if (pet.anim && pet.anim.t >= 0) fr = pet.anim.kind === 'stretch' ? 9 + (pet.anim.t < 0.9 ? 0 : 1) : 11 + (pet.anim.t > 0.35 && pet.anim.t < 1.15 ? 1 : 0);
+          else if (pet.mode === 'walk') fr = 2 + (Math.floor(t * (/bunny|frog/.test(petId ?? '') ? 6 : /hamster/.test(petId ?? '') ? 11 : 8)) % 4);
+          else if (asleep) fr = 7 + (Math.floor(t * 0.7) % 2);
+          else if (onBed) fr = 6;
           const px = pet.x * S, py = (pet.y + 4 - hop) * S - H;
-          ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(px, (pet.y + 3) * S, asleep || src === petPose ? 16 : 12, 4, 0, 0, 7); ctx.fill();
-          ctx.save(); ctx.translate(px, py); if (pet.flip) ctx.scale(-1, 1); ctx.drawImage(src, fr * 16, 0, 16, 20, -W / 2, 0, W, H); ctx.restore();
+          ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(px, (pet.y + 3) * S, 17, 4, 0, 0, 7); ctx.fill();
+          ctx.save(); ctx.translate(px, py); if (pet.flip) ctx.scale(-1, 1); ctx.drawImage(src, fr * 24, 0, 24, 18, -W / 2, 0, W, H); ctx.restore();
           if (asleep) { ctx.fillStyle = ex?.dark ? '#dfe6ff' : '#5a4a7a'; ctx.font = '700 18px "Pixelify Sans", monospace'; for (let i = 0; i < 2; i++) { const k = (t * 0.4 + i / 2) % 1; ctx.globalAlpha = Math.sin(k * Math.PI); ctx.fillText('z', px + 10 + k * 10, py + 30 - k * 18); } ctx.globalAlpha = 1; }
           if (play) { ctx.font = '20px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a4a7a'; ctx.fillText('♪', px + 20, py - 2 - Math.sin(t * 3) * 4); }
           if (pet.love > 0) { ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) { const k = (1.6 - pet.love + i * 0.25) % 1.6 / 1.6; ctx.globalAlpha = 1 - k; ctx.fillText('❤️', px + (i - 1) * 16, py - 4 - k * 36); } ctx.globalAlpha = 1; }
