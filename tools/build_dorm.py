@@ -93,7 +93,7 @@ img.resize((W * 48, H * 48), Image.NEAREST).save('/home/claude/game/public/asset
 over.resize((W * 48, H * 48), Image.NEAREST).save('/home/claude/game/public/assets/office_home_over.png')
 UM_.im.resize((UM_.w * 3, UM_.h * 3), Image.NEAREST).save('/home/claude/game/public/assets/office_home_mat.png')
 def mt(ix, iy): return OX + 1 + ix, OY + 3 + iy
-WALLROWS = {(ix, 7) for ix in range(0, 7)} | {(ix, 7) for ix in range(12, 16)}
+WALLROWS = {(ix, 7) for ix in range(0, 7)} | {(ix, 7) for ix in range(10, 16)}
 labels, occ = [], []
 for y in range(H):
     row, orow = '', ''

@@ -624,6 +624,28 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         for (let i = 0; i < 8; i++) { const k = (t * 0.35 + i / 8) % 1; blob(cx - 9 + (i % 5) * 4.5 + Math.sin(t * 1.7 + i) * 2, cy - 6 - k * 26, 2.5 + k * 4.5, Math.sin(k * Math.PI) * 0.55); }
         ctx.globalAlpha = 1;
       }
+      if (co.lamps && !ex?.dark) {
+        // lamps on in the evening: the room dims a little and each lamp throws a soft warm cone down to a pool of light
+        const now = new Date(), h = now.getHours() + now.getMinutes() / 60;
+        const k = h >= 18.5 || h < 6 ? 1 : h >= 17 ? (h - 17) / 1.5 : h < 8 ? (8 - h) / 2 : 0;
+        if (k > 0) {
+          ctx.fillStyle = `rgba(24,18,52,${0.2 * k})`; ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          for (const L of co.lamps) {
+            const x = L.x * S, y = L.y * S, fy = L.to * S, r = L.r * S, fl = 1 + Math.sin(t * 2.1 + L.x) * 0.03;
+            const cone = ctx.createLinearGradient(0, y, 0, fy);
+            cone.addColorStop(0, `rgba(255,206,130,${0.26 * k * fl})`); cone.addColorStop(1, `rgba(255,196,120,${0.05 * k})`);
+            ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(x - 3 * S, y); ctx.lineTo(x + 3 * S, y); ctx.lineTo(x + r, fy); ctx.lineTo(x - r, fy); ctx.closePath(); ctx.fill();
+            const pool = ctx.createRadialGradient(x, fy, 0, x, fy, r * 1.25);
+            pool.addColorStop(0, `rgba(255,204,128,${0.3 * k * fl})`); pool.addColorStop(1, 'rgba(255,204,128,0)');
+            ctx.fillStyle = pool; ctx.beginPath(); ctx.ellipse(x, fy, r * 1.25, r * 0.5, 0, 0, 7); ctx.fill();
+            const bulb = ctx.createRadialGradient(x, y - 2 * S, 0, x, y - 2 * S, 9 * S);
+            bulb.addColorStop(0, `rgba(255,226,160,${0.45 * k})`); bulb.addColorStop(1, 'rgba(255,226,160,0)');
+            ctx.fillStyle = bulb; ctx.beginPath(); ctx.arc(x, y - 2 * S, 9 * S, 0, 7); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
       if (ex?.dark) {                                                          // lights out: the room in moonlight
         ctx.fillStyle = 'rgba(16,14,44,.58)'; ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.fillStyle = 'rgba(200,210,255,.10)'; ctx.beginPath(); ctx.moveTo(134 * S, 96 * S); ctx.lineTo(160 * S, 96 * S); ctx.lineTo(190 * S, 150 * S); ctx.lineTo(140 * S, 150 * S); ctx.closePath(); ctx.fill();

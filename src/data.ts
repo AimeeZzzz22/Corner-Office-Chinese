@@ -103,7 +103,8 @@ export interface Company {
   fridge: GameSpot;     // the office fridge: now and then a free little treat turns up in it
   surprise: GameSpot;   // the welcome gift in a common area, waiting after onboarding
   giftInMap?: { x0: number; x1: number; y0: number; y1: number; src: number };
-  petBed?: [number, number];   // at home: where the pet sleeps (map px)
+  petBed?: [number, number];
+  lamps?: { x: number; y: number; to: number; r: number }[];   // at home: lamp shades (map px), the floor they light (y) and the pool's radius   // at home: where the pet sleeps (map px)
   acts?: HomeSpot[];    // at home: the things you can do (each a spot with a bubble)   // the welcome gift is part of the map picture (map px): once opened, the table is painted over it, copying the table rows from `src`
 }
 export const COMPANIES: Record<CompanyId, Company> = {
@@ -125,12 +126,12 @@ const NOWHERE: GameSpot = { name: '', at: [-999, -999], stand: [-1, -1] };
 export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), role: '', people: [], host: 'mei', start: [13, 17], games: [],
   pc: { at: [-999, -999], stand: [-1, -1], desk: [0, 0, 0, 0] }, places: {}, food: NOWHERE, fridge: NOWHERE, surprise: NOWHERE,
   petBed: [376, 126],
+  lamps: [{ x: 376, y: 184, to: 205, r: 16 }, { x: 296, y: 191, to: 206, r: 12 }, { x: 134, y: 136, to: 150, r: 13 }, { x: 155, y: 93, to: 99, r: 9 }],   // floor lamp, sofa side table, nightstand, desk
   acts: [
     { id: 'desk', key: 'study', name: t('My desk', '我的书桌'), at: [144, 92], stand: [8, 7], seat: { x: 136, y: 112, dir: 1, cover: [129, 108, 14, 13] } },
     { id: 'sofaL', key: 'read', name: t('Sofa', '沙发'), at: [318, 174], stand: [19, 11], seat: { x: 318, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'sofaM', key: 'read', name: t('Sofa', '沙发'), at: [336, 174], stand: [20, 11], seat: { x: 336, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'sofaR', key: 'read', name: t('Sofa', '沙发'), at: [354, 174], stand: [21, 11], seat: { x: 354, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
-    { id: 'beanbag', key: 'sit', name: t('Beanbag', '豆袋沙发'), at: [376, 158], stand: [22, 10], seat: { x: 376, y: 171, dir: 3, cover: [368, 173, 16, 8] } },
     { id: 'bed', key: 'bed', name: t('Bed', '床'), at: [160, 150], stand: [12, 11], seat: { x: 151, y: 178, dir: 3, lie: true, cover: [151, 159, 42, 41] } },
     { id: 'mat', key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [248, 140], stand: [15, 9] },
     { id: 'kitchen', key: 'cook', name: t('Kitchen', '厨房'), at: [344, 222], stand: [21, 15] },

@@ -14,14 +14,14 @@ rec, IX, IY = g['_REC'], g['IX'], g['IY']
 ITEMS = [
   ('床边地毯', 'rug', 'none', [0]), ('客厅地毯', 'rug', 'none', [1]), ('厨房地垫', 'rug', 'none', [2]), ('门垫', 'rug', 'none', [3]), ('浴室垫', 'rug', 'none', [4]),
   ('书桌', 'wood', 'down', [5]), ('书桌椅', 'fabric', 'up', [6]), ('洗衣篮', 'wood', 'none', [7]), ('穿衣镜', 'wood', 'down', [8]),
-  ('衣柜', 'wood', 'down', [9]), ('双人床', 'fabric', 'left', [10]), ('床头柜+台灯', 'wood', 'down', [11, 12]), ('绿植', 'plant', 'none', [13]),
+  ('衣柜', 'wood', 'down', [9]), ('双人床', 'fabric', 'left', [10]), ('床头柜+台灯', 'wood', 'right', [11, 12]), ('绿植', 'plant', 'none', [13]),
   ('哑铃', 'appliance', 'none', [14]), ('瑜伽垫（卷起）', 'fabric', 'none', [15]), ('书架', 'wood', 'down', [16]), ('电视+电视柜', 'wood', 'down', [17]),
   ('棕榈', 'plant', 'none', [18]), ('茶几', 'wood', 'none', [19]), ('三人沙发', 'fabric', 'up', [20]), ('边几+台灯', 'wood', 'none', [21, 22]),
-  ('猫窝', 'fabric', 'none', [23]), ('豆袋沙发', 'fabric', 'none', [24]), ('落地灯', 'wood', 'none', [25]),
-  ('橱柜 水槽 灶台', 'wood', 'down', [27, 28, 29, 30, 31]), ('冰箱', 'appliance', 'down', [32]), ('小圆桌', 'wood', 'none', [33]),
-  ('椅子', 'wood', 'right', [34]), ('椅子', 'wood', 'left', [35]), ('垃圾桶', 'appliance', 'none', [36]), ('绿植', 'plant', 'none', [37]),
-  ('淋浴间', 'appliance', 'down', [38]), ('马桶', 'appliance', 'down', [39]), ('洗手台+镜子', 'appliance', 'down', [40]), ('洗衣机', 'appliance', 'up', [41]),
-  ('鞋柜', 'wood', 'right', [42]), ('雨伞桶', 'appliance', 'none', [43]),
+  ('猫窝', 'fabric', 'none', [23]), ('落地灯', 'wood', 'none', [24]),
+  ('橱柜 水槽 灶台', 'wood', 'down', [25, 26, 27, 28, 29, 30]), ('冰箱', 'appliance', 'down', [31]), ('小圆桌', 'wood', 'none', [32]),
+  ('椅子', 'wood', 'right', [33]), ('椅子', 'wood', 'left', [34]), ('垃圾桶', 'appliance', 'none', [35]), ('绿植', 'plant', 'none', [36]),
+  ('淋浴间', 'appliance', 'down', [37]), ('马桶', 'appliance', 'down', [38]), ('洗手台+镜子', 'appliance', 'down', [39]), ('洗衣机', 'appliance', 'up', [40]),
+  ('鞋柜', 'wood', 'right', [41]), ('雨伞桶', 'appliance', 'none', [42]),
 ]
 q = lambda v: round(v * 4) / 4
 def uri(im):
