@@ -141,6 +141,19 @@ function legCols(sh: CanvasImageSource): [string, string] {
   const px = (a: number, b: number) => { const d = x.getImageData(a, b, 1, 1).data; return d[3] ? `rgb(${d[0]},${d[1]},${d[2]})` : null; };
   const out: [string, string] = [px(5, 28) ?? px(6, 28) ?? '#4a5a8a', px(5, 31) ?? px(4, 31) ?? '#2b2b33']; legCache.set(sh as object, out); return out;
 }
+// the colour of the top (chest) and of the skin (cheek) on the front-facing idle frame of a player sheet
+const COLS = new WeakMap<CanvasImageSource, [string, string]>();
+function bodyCols(sheet: HTMLCanvasElement | HTMLImageElement): [string, string] {
+  const got = COLS.get(sheet); if (got) return got;
+  let res: [string, string] = ['#7fa6c9', '#f2c6a0'];
+  try {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 32; const x = c.getContext('2d')!;
+    x.drawImage(sheet, 18 * 16, 0, 16, 32, 0, 0, 16, 32); const d = x.getImageData(0, 0, 16, 32).data;
+    const at = (px: number, py: number) => { const i = (py * 16 + px) * 4; return `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`; };
+    res = [at(8, 25), at(8, 21)]; COLS.set(sheet, res);
+  } catch { /* keep the defaults */ }
+  return res;
+}
 // where the eyes are on the front-facing idle frame of a player sheet, with the skin colour next to them (for closed eyes)
 const EYES = new WeakMap<CanvasImageSource, [number, number, string][]>();
 function eyesOf(sheet: HTMLCanvasElement | HTMLImageElement): [number, number, string][] {
@@ -560,11 +573,14 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
             ctx.fillStyle = '#3a2e33'; for (const [ex0, ey0] of ey) ctx.fillRect((ex0 - 8) * 3 - 2, (ey0 - 16) * 3 + 4, 7, 2);
           }
           ctx.restore();
-          ctx.fillStyle = '#4a3c40'; ctx.fillRect((pose.x - 1) * S, (hy - 13) * S, 6 * S, 26 * S);   // the folded-over sheet
-          ctx.fillStyle = '#f7f3ee'; ctx.fillRect((pose.x - 0.5) * S, (hy - 12.5) * S, 5 * S, 25 * S);
-          ctx.fillStyle = '#e2dbd2'; ctx.fillRect((pose.x + 3.5) * S, (hy - 12.5) * S, 1 * S, 25 * S);
-          const skin = eyesOf(sheet)[0]?.[2] ?? '#f2c6a0';
-          for (const dy of [-7, 6]) { ctx.fillStyle = '#4a3c40'; ctx.fillRect((pose.x + 5) * S, (hy + dy - 1) * S, 5 * S, 4 * S); ctx.fillStyle = skin; ctx.fillRect((pose.x + 5.5) * S, (hy + dy - 0.5) * S, 4 * S, 3 * S); }
+          // shoulders in your top, then the quilt's edge, and both arms lying on top of the quilt
+          const [top, skin] = bodyCols(sheet), O = '#4a3c40', R = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x * S, y * S, w * S, h * S); };
+          R(pose.x - 0.5, hy - 8, 6, 16, O); R(pose.x, hy - 7.5, 5, 15, top);
+          R(pose.x + 5.5, hy - 9, 1, 18, 'rgba(120,60,50,.35)');
+          for (const sgn of [-1, 1]) {
+            const ay = hy + sgn * 8 - 2;
+            R(pose.x + 1, ay - 0.5, 14, 5, O); R(pose.x + 1.5, ay, 9, 4, top); R(pose.x + 10.5, ay, 4, 4, skin);
+          }
         } else if (pose.dir === 0 || pose.dir === 2) {                           // side-on on a chair: body, then lap and shins
           ctx.drawImage(sheet, f * 16, 0, 16, 26, px, py + 9, 48, 78);
           const fwd = pose.dir === 0 ? 1 : -1, [pc, sc] = legCols(sheet);
