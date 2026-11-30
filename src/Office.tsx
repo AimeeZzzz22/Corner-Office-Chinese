@@ -113,7 +113,7 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; lamps?: boolean[] };   // a treat waiting in the fridge; the welcome gift still waiting
+  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; lamps?: boolean[]; clothes?: HTMLCanvasElement | null };   // a treat waiting in the fridge; the welcome gift still waiting
   onSpot?: (kind: 'food' | 'fridge' | 'surprise') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
   actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
@@ -141,6 +141,7 @@ function legCols(sh: CanvasImageSource): [string, string] {
   const px = (a: number, b: number) => { const d = x.getImageData(a, b, 1, 1).data; return d[3] ? `rgb(${d[0]},${d[1]},${d[2]})` : null; };
   const out: [string, string] = [px(5, 28) ?? px(6, 28) ?? '#4a5a8a', px(5, 31) ?? px(4, 31) ?? '#2b2b33']; legCache.set(sh as object, out); return out;
 }
+const DRESS = 1.4;   // seconds to change out of the towel after the shower
 // where the eyes are on the front-facing idle frame of a player sheet, with the skin colour next to them (for closed eyes)
 const EYES = new WeakMap<CanvasImageSource, [number, number, string][]>();
 function eyesOf(sheet: HTMLCanvasElement | HTMLImageElement): [number, number, string][] {
@@ -159,7 +160,7 @@ function eyesOf(sheet: HTMLCanvasElement | HTMLImageElement): [number, number, s
   const res = out.slice(0, 2); if (res.length) EYES.set(sheet, res); return res;
 }
 export default function Office({ onCoworker, frozen, menu, editing, labels, onLabels, co, playerSheet, tour, onPc, onTourArrive, clockScale, startAt, goDesk, goBoss, onBoss, extras, onSpot, onAct, actLabel = () => '', actMenu, onTowelOff, onPet }: OfficeProps) {
-  const poseRef = useRef<Seat | null>(null); const towelOffRef = useRef(onTowelOff); towelOffRef.current = onTowelOff; const onPetRef = useRef(onPet); onPetRef.current = onPet;
+  const poseRef = useRef<Seat | null>(null); const towelOffRef = useRef(onTowelOff); towelOffRef.current = onTowelOff; const dressRef = useRef<number | null>(null); const onPetRef = useRef(onPet); onPetRef.current = onPet;
   const bossRef = useRef<CoworkerId | null>(null), onBossRef = useRef(onBoss); onBossRef.current = onBoss;
   const viaRef = useRef<string | null>(null), withRef = useRef<{ id: CoworkerId; target: Tile; t: number } | null>(null);
   const extrasRef = useRef(extras); extrasRef.current = extras;
@@ -297,7 +298,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         if (p.ghost) p.ghost = Math.max(0, p.ghost - dt);
         // walking along with the boss: keep level with them instead of racing ahead
         const pace = () => { const w = withRef.current; if (!w) return 64; const b = list.find((n) => n.id === w.id); return b && p.path.length < b.path.length - 1 ? 28 : 50; };
-        const taken = takenBy(p), r = advance(p, dt, pace(),  (tl) => !p.ghost && taken.has(tl[1] * g.w + tl[0]));
+        const taken = takenBy(p), r = advance(p, dt, pace() * (dressRef.current !== null ? 0.35 : 1),  (tl) => !p.ghost && taken.has(tl[1] * g.w + tl[0]));
         if (r === 'blocked') {
           p.wait -= dt; p.stuck = (p.stuck ?? 0) + dt;
           // a coworker standing still in the way steps aside after a moment
@@ -464,7 +465,12 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       if (p.path.length || p.moving) poseRef.current = null;
       else { const st = co.acts?.find((a) => a.seat && a.stand[0] === p.cur[0] && a.stand[1] === p.cur[1]); if (st && !poseRef.current) poseRef.current = st.seat!; }
       // out of the bathroom, the towel comes off: back into your own clothes
-      if (extrasRef.current?.towel && !p.moving) { const [bx0, by0, bx1, by1] = BATH_TILES; if (p.cur[0] < bx0 || p.cur[0] > bx1 || p.cur[1] < by0 || p.cur[1] > by1) towelOffRef.current?.(); }
+      // out of the bathroom in a towel: the moment you step through its door you slow down and change back into your clothes
+      if (extrasRef.current?.towel && dressRef.current === null) {
+        const [bx0, by0, bx1, by1] = BATH_TILES, tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
+        if (tx < bx0 || tx > bx1 || ty < by0 || ty > by1) dressRef.current = t;
+      }
+      if (dressRef.current !== null && t - dressRef.current >= DRESS) { dressRef.current = null; towelOffRef.current?.(); }
 
       // ---- welcome tour: tell the screen when both have arrived (then the dialog appears), and move the camera
       const trA = tourRef.current, hostA = list.find((n) => n.id === co.host);
@@ -544,6 +550,14 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       const sheet = sheetRef.current ?? fallback;
       const pose = extrasRef.current?.pose ?? poseRef.current, ex = extrasRef.current;
       const drawPlayer = () => {
+        if (!pose && dressRef.current !== null && ex?.clothes) {                 // changing: the towel fades into your clothes, with a little sparkle
+          const k = Math.min(1, (t - dressRef.current) / DRESS);
+          drawWalker(p, sheet, 1 - k); drawWalker(p, ex.clothes, k);
+          ctx.fillStyle = '#fff6c8';
+          for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + t * 4, rr = 14 + Math.sin(t * 6 + i) * 3, sz = 3 + (i % 2) * 2;
+            ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9; ctx.fillRect((p.x + Math.cos(a) * rr * 0.7) * S - sz / 2, (p.y - 12 + Math.sin(a) * rr) * S - sz / 2, sz, sz); }
+          ctx.globalAlpha = 1; return;
+        }
         if (!pose) { drawWalker(p, sheet, 1); return; }
         const f = pose.dir * 6 + (Math.floor(t * 3) % 6), px = Math.round((pose.x - 8) * S), py = Math.round((pose.y - 24) * S);
         if (pose.lie) {
