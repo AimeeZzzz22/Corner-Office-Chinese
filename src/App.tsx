@@ -163,6 +163,7 @@ export default function App() {
       }
       case 'shower': return towel ? t('Fresh out of the shower.', '刚洗完，好舒服。') : [{ id: 'shower', label: t('Take a shower', '洗个澡') }];
       case 'door': return [{ id: 'out', label: t('Head out', '出门') }];
+      case 'lamp0': case 'lamp1': case 'lamp2': case 'lamp3': { const on = s.lamps[+id.slice(4)]; return [{ id: on ? 'lampOff' : 'lampOn', label: on ? t('Switch off', '关灯') : t('Switch on', '开灯') }]; }
     }
     return [];
   };
@@ -173,6 +174,7 @@ export default function App() {
       if (!officeOpen()) { homeSay(new Date().getHours() < 8 ? t('Too early: the office opens at 8:00.', '太早啦，公司 8:00 才开门。') : t('The office is closed until 8:00 tomorrow. Rest up!', '公司已经下班了，明早 8:00 开门。好好休息！')); return; }
       setTowel(false); setBackAt(undefined); setArrive(Date.now()); up({ phase: 'free' }); return;
     }
+    if ((a === 'lampOn' || a === 'lampOff') && id) { const l = [...s.lamps]; l[+id.slice(4)] = a === 'lampOn'; up({ lamps: l }); return; }
     const b = busy(); if (b) { homeSay(b); return; }
     if (isAct(a)) { setActOpen(a); return; }
     if (a === 'open') { setFridgeOpen(true); return; }
@@ -312,7 +314,7 @@ export default function App() {
       {inOffice && <Office key={s.company} co={co} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
       {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={!!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!eating} menu={null}
         extras={{ fridge: false, surprise: false, doing: s.homeTask && isAct(s.homeTask.key) ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null,
-          pose: showerUntil ? SHOWER_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet }}
+          pose: showerUntil ? SHOWER_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet, lamps: s.lamps }}
         onAct={onAct} actLabel={actButton} actMenu={actMenu} onTowelOff={() => setTowel(false)} onPet={() => play('heart_pop', 0.4)} onPc={noop} editing={false} labels={null} onLabels={noop} playerSheet={showerUntil ? showerSheet : towel ? towelSheet : sheet} tour={null} onTourArrive={noop} clockScale={1} />}
       {s.phase === 'house' && fridgeOpen && <div className="home-shade" onClick={() => setFridgeOpen(false)}><FridgeCard s={s} close={() => setFridgeOpen(false)} take={(k) => { play('heart_pop', 0.4); up({ snack: k }); setFridgeOpen(false); homeSay(ZH ? `拿了${treat(k)?.name}，去小圆桌坐下慢慢享用吧。` : `Got the ${treat(k)?.name}. Sit at the table to eat it.`); }} /></div>}
       {s.phase === 'house' && s.sleep && <SleepCard s={s} wake={wake} />}

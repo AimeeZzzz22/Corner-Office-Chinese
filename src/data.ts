@@ -86,7 +86,7 @@ export const GRADE_NAME = (g: number) => (t(['I', 'II', 'III'][g], ['一级', '�
 export const coinsAt = (base: number, xp: number) => Math.round(base * (1 + RAISE * gradeOf(xp)) / 5) * 5;
 export const xpAt = (base: number, xp: number) => (gradeOf(xp) >= 2 ? Math.round(base * 1.2) : base);
 
-export type HomeAct = 'cook' | 'read' | 'workout' | 'study' | 'door' | 'fridge' | 'eat' | 'shower' | 'bed' | 'sit';
+export type HomeAct = 'cook' | 'read' | 'workout' | 'study' | 'door' | 'fridge' | 'eat' | 'shower' | 'bed' | 'sit' | 'lamp';
 // seat: where the player sits (map px of the feet, a facing 0 right / 1 away / 2 left / 3 towards you), the part of the
 // picture redrawn over them (the sofa's back, a chair back, the duvet), or lying down on the bed
 export interface Seat { x: number; y: number; dir: 0 | 1 | 2 | 3; cover?: [number, number, number, number]; lie?: boolean }
@@ -140,6 +140,11 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
     { id: 'chairR', key: 'eat', name: t('Table for two', '小圆桌'), at: [322, 252], stand: [21, 17], seat: { x: 321, y: 266, dir: 2 } },
     { id: 'shower', key: 'shower', name: t('Shower', '淋浴'), at: [150, 226], stand: [10, 15] },
     { id: 'door', key: 'door', name: t('Front door', '大门'), at: [216, 280], stand: [13, 17] },
+    // the lamps, in the same order as `lamps`: walk up to one to switch it on or off
+    { id: 'lamp0', key: 'lamp', name: t('Floor lamp', '落地灯'), at: [376, 178], stand: [23, 10] },
+    { id: 'lamp1', key: 'lamp', name: t('Table lamp', '台灯'), at: [296, 186], stand: [17, 12] },
+    { id: 'lamp2', key: 'lamp', name: t('Bedside lamp', '床头灯'), at: [134, 131], stand: [9, 9] },
+    { id: 'lamp3', key: 'lamp', name: t('Desk lamp', '书桌台灯'), at: [156, 90], stand: [9, 7] },
   ] };
 // office hours: 8:00 to 17:00, every day (weekends are optional and pay 1.5x)
 export const OPEN_H = 8, CLOSE_H = 17;

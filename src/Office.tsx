@@ -113,7 +113,7 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null };   // a treat waiting in the fridge; the welcome gift still waiting
+  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; lamps?: boolean[] };   // a treat waiting in the fridge; the welcome gift still waiting
   onSpot?: (kind: 'food' | 'fridge' | 'surprise') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
   actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
@@ -625,26 +625,28 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         ctx.globalAlpha = 1;
       }
       if (co.lamps && !ex?.dark) {
-        // lamps on in the evening: the room dims a little and each lamp throws a soft warm cone down to a pool of light
+        // lamps that are switched on light up the room around them: a broad, soft warm glow (the main effect), a narrow
+        // faint beam under the shade and a small pool on the floor. The room itself is never darkened. Strongest at night.
         const now = new Date(), h = now.getHours() + now.getMinutes() / 60;
-        const k = h >= 18.5 || h < 6 ? 1 : h >= 17 ? (h - 17) / 1.5 : h < 8 ? (8 - h) / 2 : 0;
-        if (k > 0) {
-          ctx.fillStyle = `rgba(24,18,52,${0.2 * k})`; ctx.fillRect(0, 0, cv.width, cv.height);
-          ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          for (const L of co.lamps) {
-            const x = L.x * S, y = L.y * S, fy = L.to * S, r = L.r * S, fl = 1 + Math.sin(t * 2.1 + L.x) * 0.03;
-            const cone = ctx.createLinearGradient(0, y, 0, fy);
-            cone.addColorStop(0, `rgba(255,206,130,${0.26 * k * fl})`); cone.addColorStop(1, `rgba(255,196,120,${0.05 * k})`);
-            ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(x - 3 * S, y); ctx.lineTo(x + 3 * S, y); ctx.lineTo(x + r, fy); ctx.lineTo(x - r, fy); ctx.closePath(); ctx.fill();
-            const pool = ctx.createRadialGradient(x, fy, 0, x, fy, r * 1.25);
-            pool.addColorStop(0, `rgba(255,204,128,${0.3 * k * fl})`); pool.addColorStop(1, 'rgba(255,204,128,0)');
-            ctx.fillStyle = pool; ctx.beginPath(); ctx.ellipse(x, fy, r * 1.25, r * 0.5, 0, 0, 7); ctx.fill();
-            const bulb = ctx.createRadialGradient(x, y - 2 * S, 0, x, y - 2 * S, 9 * S);
-            bulb.addColorStop(0, `rgba(255,226,160,${0.45 * k})`); bulb.addColorStop(1, 'rgba(255,226,160,0)');
-            ctx.fillStyle = bulb; ctx.beginPath(); ctx.arc(x, y - 2 * S, 9 * S, 0, 7); ctx.fill();
-          }
-          ctx.restore();
-        }
+        const k = h >= 18.5 || h < 6 ? 1 : h >= 17 ? 0.35 + 0.65 * (h - 17) / 1.5 : h < 8 ? 0.35 + 0.65 * (8 - h) / 2 : 0.35;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        co.lamps.forEach((L, i) => {
+          if (ex?.lamps && !ex.lamps[i]) return;
+          const x = L.x * S, y = L.y * S, fy = L.to * S, r = L.r * S, fl = 1 + Math.sin(t * 1.7 + L.x) * 0.025, my = (y + fy) / 2;
+          const halo = ctx.createRadialGradient(x, my, 0, x, my, r * 3.2);
+          halo.addColorStop(0, `rgba(255,190,110,${0.2 * k * fl})`); halo.addColorStop(0.45, `rgba(255,180,100,${0.09 * k * fl})`); halo.addColorStop(1, 'rgba(255,170,90,0)');
+          ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, my, r * 3.2, 0, 7); ctx.fill();
+          const bw = r * 0.55, cone = ctx.createLinearGradient(0, y, 0, fy);
+          cone.addColorStop(0, `rgba(255,214,150,${0.16 * k})`); cone.addColorStop(1, `rgba(255,204,140,${0.03 * k})`);
+          ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(x - 2 * S, y); ctx.lineTo(x + 2 * S, y); ctx.lineTo(x + bw, fy); ctx.lineTo(x - bw, fy); ctx.closePath(); ctx.fill();
+          const pool = ctx.createRadialGradient(x, fy, 0, x, fy, r * 0.9);
+          pool.addColorStop(0, `rgba(255,206,140,${0.18 * k})`); pool.addColorStop(1, 'rgba(255,206,140,0)');
+          ctx.fillStyle = pool; ctx.beginPath(); ctx.ellipse(x, fy, r * 0.9, r * 0.38, 0, 0, 7); ctx.fill();
+          const bulb = ctx.createRadialGradient(x, y - 2 * S, 0, x, y - 2 * S, 7 * S);
+          bulb.addColorStop(0, `rgba(255,232,170,${0.42 * k})`); bulb.addColorStop(1, 'rgba(255,232,170,0)');
+          ctx.fillStyle = bulb; ctx.beginPath(); ctx.arc(x, y - 2 * S, 7 * S, 0, 7); ctx.fill();
+        });
+        ctx.restore();
       }
       if (ex?.dark) {                                                          // lights out: the room in moonlight
         ctx.fillStyle = 'rgba(16,14,44,.58)'; ctx.fillRect(0, 0, cv.width, cv.height);
