@@ -128,7 +128,7 @@ SF.box(0, 0, 7, 26, G, GOL, GHI, GSH); SF.box(58, 0, 65, 26, G, GOL, GHI, GSH)
 SF.box(5, 11, 60, 26, GSH, GOL, G)
 SF.hl(6, 59, 13, GHI); SF.hl(6, 59, 25, hx('6a7484'))
 SF.box(12, 3, 19, 9, hx('e3b552'), hx('9a7428')); SF.box(46, 3, 53, 9, hx('d99a7e'), hx('8c5a48'))
-put(SF.im, x - 1, y - 12, 12); solid((11, 6), (12, 6), (13, 6), (14, 6)); front((11, 5), (12, 5), (13, 5), (14, 5))
+put(SF.im, x - 1, y - 12, 12); solid(*[(ix, iy) for ix in range(11, 15) for iy in (5, 6)])   # the whole sofa is solid: you walk round it
 
 x, y = Tf(10, 6.25); S2 = pic(14, 12); S2.box(1, 2, 12, 11, OAK, WOODOL, OAKHI, OAKSH); put(S2.im, x + 1, y + 1)
 put(sp('l', 38), x + 2, y - 9); solid((10, 6))

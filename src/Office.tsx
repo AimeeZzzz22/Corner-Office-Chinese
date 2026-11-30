@@ -183,7 +183,8 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
   const grid = useMemo(() => (map && rows ? derive(map, rows) : null), [map, rows]);
   const gridRef = useRef(grid); gridRef.current = grid;
   const editRef = useRef(editing); editRef.current = editing; const rowsRef = useRef(rows); rowsRef.current = rows;
-  const [bubble, setBubble] = useState<{ name: string; x: number; y: number; kind: Spot['kind']; key?: HomeAct; id?: string } | null>(null);
+  const [bubble, setBubble] = useState<{ name: string; x: number; y: number; kind: Spot['kind']; key?: HomeAct; id?: string; seat?: Seat; seated?: boolean } | null>(null);
+  const sitRef = useRef<string | null>(null);   // the seat the player clicked on: arriving in front of it sits them down
   const me = useRef({ ...walker(startAt ?? co.start), goal: null as CoworkerId | null, target: null as Tile | null, wait: 0, stuck: 0, ghost: 0, follow: false, delay: 0, resume: null as Tile | null });
   const npcs = useRef<Npc[] | null>(null);
   const frozenRef = useRef(frozen); frozenRef.current = frozen;
@@ -460,10 +461,15 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
 
       // a mini-game bubble shows only while the player stands at its spot
       const spot = !p.moving && !tourRef.current && !extrasRef.current?.doing && !extrasRef.current?.pose?.lie ? allSpots().find((s) => (s.stand[0] === p.cur[0] && s.stand[1] === p.cur[1]) || ('also' in s && (s as { also?: [number, number][] }).also?.some(([x, y]) => x === p.cur[0] && y === p.cur[1]))) : undefined;
-      setBubble((b) => (spot ? (b && b.name === spot.name && b.id === spot.id ? b : { name: spot.name, x: spot.at[0], y: spot.at[1], kind: spot.kind, key: spot.key, id: spot.id }) : b ? null : b));
-      // at home: arriving at a seat sits you down (the sofa, a chair, the beanbag) or lays you on the bed; walking off stands you up
+      const seated = !!poseRef.current;
+      setBubble((b) => (spot ? (b && b.name === spot.name && b.id === spot.id && b.seated === seated ? b : { name: spot.name, x: spot.at[0], y: spot.at[1], kind: spot.kind, key: spot.key, id: spot.id, seat: spot.seat, seated }) : b ? null : b));
+      // at home: you sit down (or lie on the bed) when you clicked that seat and arrive in front of it; just walking up to
+      // it offers a button instead. Walking off stands you up.
       if (p.path.length || p.moving) poseRef.current = null;
-      else { const st = co.acts?.find((a) => a.seat && a.stand[0] === p.cur[0] && a.stand[1] === p.cur[1]); if (st && !poseRef.current) poseRef.current = st.seat!; }
+      else {
+        const here = (a: { stand: [number, number]; also?: [number, number][] }) => (a.stand[0] === p.cur[0] && a.stand[1] === p.cur[1]) || !!a.also?.some(([x, y]) => x === p.cur[0] && y === p.cur[1]);
+        const st = co.acts?.find((a) => a.seat && a.id === sitRef.current && here(a)); if (st && !poseRef.current) poseRef.current = st.seat!;
+      }
       // out of the bathroom, the towel comes off: back into your own clothes
       // out of the bathroom in a towel: the moment you step through its door you slow down and change back into your clothes
       if (extrasRef.current?.towel && dressRef.current === null) {
@@ -576,9 +582,10 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           ctx.restore();
           // the quilt comes right up to the chin: nothing else shows
         } else if (pose.dir === 0 || pose.dir === 2) {                           // side-on on a chair: body, then lap and shins
-          ctx.drawImage(sheet, f * 16, 0, 16, 26, px, py + 9, 48, 78);
+          // head and the whole body down to the hips (sprite rows 0-28), then the thighs forward along the seat and the shins down
+          ctx.drawImage(sheet, f * 16, 0, 16, 29, px, py + 6, 48, 87);
           const fwd = pose.dir === 0 ? 1 : -1, [pc, sc] = legCols(sheet);
-          const lap = [px + 24 + (fwd > 0 ? -3 : -21), py + 78, 24, 9], shin = [px + 24 + fwd * 18 - 4, py + 81, 9, 15];
+          const lap = [px + 24 + (fwd > 0 ? -3 : -21), py + 84, 24, 9], shin = [px + 24 + fwd * 18 - 4, py + 87, 9, 14];
           ctx.fillStyle = '#2a2234'; for (const [a, b, w, h] of [lap, shin]) ctx.fillRect(a - 2, b - 2, w + 4, h + 4);
           ctx.fillStyle = pc; ctx.fillRect(lap[0], lap[1], lap[2], lap[3]); ctx.fillRect(shin[0], shin[1], shin[2], shin[3] - 5);
           ctx.fillStyle = sc; ctx.fillRect(shin[0] + (fwd > 0 ? 0 : -3), shin[1] + shin[3] - 5, shin[2] + 3, 5);
@@ -776,6 +783,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       const spot = marker ?? (seatHit ? allSpots().find((s) => s.id === seatHit.id) : undefined) ?? near;
       const tile: Tile = [Math.floor(mx / T), Math.floor(my / T)];
       target = spot && rt.pathTo(spot.stand) ? spot.stand : rt.pathTo(tile) ? tile : rt.nearest(mx, my);
+      sitRef.current = seatHit && spot && (spot as unknown as { id: string }).id === seatHit.id ? seatHit.id : null;   // only a click on the seat itself sits you down
     }
     const path = rt.pathTo(target); if (!path) return;
     if (path.length > 1) poseRef.current = null;
@@ -800,7 +808,9 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           {bubble.kind === 'food' && <button className="bubble-btn" onClick={() => onSpot?.('food')}>{t('See the menu', '看看菜单')}</button>}
           {bubble.kind === 'fridge' && (extras?.fridge ? <button className="bubble-btn" onClick={() => onSpot?.('fridge')}>{t('Take a look', '看一看')}</button> : <span>{t("Just milk and someone's lunch today.", '今天只有牛奶和某人的午饭。')}</span>)}
           {bubble.kind === 'surprise' && <button className="bubble-btn" onClick={() => onSpot?.('surprise')}>{t('Open it', '打开')}</button>}
-          {bubble.kind === 'act' && bubble.key && (() => {
+          {bubble.kind === 'act' && bubble.key && bubble.seat && !bubble.seated && (
+            <div className="bubble-btns"><button className="bubble-btn" onClick={() => { sitRef.current = bubble.id ?? null; poseRef.current = bubble.seat!; }}>{bubble.seat.lie ? t('Lie down', '躺下') : t('Sit down', '坐下')}</button></div>)}
+          {bubble.kind === 'act' && bubble.key && !(bubble.seat && !bubble.seated) && (() => {
             const m = actMenu && bubble.id ? actMenu(bubble.id) : [{ id: bubble.key, label: actLabel(bubble.key) }];
             if (typeof m === 'string') return <span>{m}</span>;
             return <div className="bubble-btns">{m.map((a) => <button key={a.id} className="bubble-btn" onClick={() => onAct?.(bubble.key!, bubble.id, a.id)}>{a.label}</button>)}</div>;
