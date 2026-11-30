@@ -459,7 +459,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       }
 
       // a mini-game bubble shows only while the player stands at its spot
-      const spot = !p.moving && !tourRef.current && !extrasRef.current?.doing && !extrasRef.current?.pose?.lie ? allSpots().find((s) => s.stand[0] === p.cur[0] && s.stand[1] === p.cur[1]) : undefined;
+      const spot = !p.moving && !tourRef.current && !extrasRef.current?.doing && !extrasRef.current?.pose?.lie ? allSpots().find((s) => (s.stand[0] === p.cur[0] && s.stand[1] === p.cur[1]) || ('also' in s && (s as { also?: [number, number][] }).also?.some(([x, y]) => x === p.cur[0] && y === p.cur[1]))) : undefined;
       setBubble((b) => (spot ? (b && b.name === spot.name && b.id === spot.id ? b : { name: spot.name, x: spot.at[0], y: spot.at[1], kind: spot.kind, key: spot.key, id: spot.id }) : b ? null : b));
       // at home: arriving at a seat sits you down (the sofa, a chair, the beanbag) or lays you on the bed; walking off stands you up
       if (p.path.length || p.moving) poseRef.current = null;

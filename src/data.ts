@@ -90,7 +90,7 @@ export type HomeAct = 'cook' | 'read' | 'workout' | 'study' | 'door' | 'fridge' 
 // seat: where the player sits (map px of the feet, a facing 0 right / 1 away / 2 left / 3 towards you), the part of the
 // picture redrawn over them (the sofa's back, a chair back, the duvet), or lying down on the bed
 export interface Seat { x: number; y: number; dir: 0 | 1 | 2 | 3; cover?: [number, number, number, number]; lie?: boolean }
-export interface HomeSpot { id: string; key: HomeAct; name: string; at: [number, number]; stand: [number, number]; seat?: Seat }
+export interface HomeSpot { id: string; key: HomeAct; name: string; at: [number, number]; stand: [number, number]; also?: [number, number][]; seat?: Seat }   // also: more tiles where the spot counts
 export interface GameSpot { name: string; at: [number, number]; stand: [number, number] }
 export interface Company {
   id: CompanyId; name: string; role: string; people: CoworkerId[];
@@ -138,7 +138,7 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
     { id: 'fridge', key: 'fridge', name: t('Fridge', '冰箱'), at: [312, 204], stand: [19, 15] },
     { id: 'chairL', key: 'eat', name: t('Table for two', '小圆桌'), at: [278, 252], stand: [16, 17], seat: { x: 279, y: 266, dir: 0 } },
     { id: 'chairR', key: 'eat', name: t('Table for two', '小圆桌'), at: [322, 252], stand: [21, 17], seat: { x: 321, y: 266, dir: 2 } },
-    { id: 'shower', key: 'shower', name: t('Shower', '淋浴'), at: [150, 226], stand: [10, 15] },
+    { id: 'shower', key: 'shower', name: t('Shower', '淋浴'), at: [144, 258], stand: [9, 16], also: [[8, 16]] },   // on the pink bath mat
     { id: 'door', key: 'door', name: t('Front door', '大门'), at: [216, 280], stand: [13, 17] },
     // the lamps, in the same order as `lamps`: walk up to one to switch it on or off
     { id: 'lamp0', key: 'lamp', name: t('Floor lamp', '落地灯'), at: [376, 178], stand: [23, 10] },
