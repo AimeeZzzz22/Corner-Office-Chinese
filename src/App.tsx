@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Office from './Office';
-import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, SHOWER_POSE, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
+import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, SHOWER_POSE, TEST_ANYTIME, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
 import { Order, Result, Save, fresh, load, newTray, store, wipe } from './state';
 import { play, setSound } from './sfx';
 import { Badge, Booth, Offer, Quiz, TourCard, Vibe } from './Onboarding';
@@ -127,9 +127,10 @@ export default function App() {
     else if (officeOpen() && s.phase === 'house' && !s.homeTask && !s.sleep) { setBackAt(undefined); setArrive(Date.now()); up({ phase: 'free' }); }
   }, []);
   const quiet = !meet && !meetWalk && !spot && !shop && !pcOpen;
+  const testVisit = useRef(false);   // went to the office out of hours for testing: don't send you home at the next check
   useEffect(() => {   // during the day: at 17:00 sharp you clock out and ride home
     if (!settled || (s.phase !== 'free' && s.phase !== 'desk') || !quiet) return;
-    const check = () => { if (!officeOpen()) { setMenu(null); setGoHomeFresh(false); setEvening(true); up({ phase: 'home' }); } };
+    const check = () => { if (!officeOpen() && !testVisit.current) { setMenu(null); setGoHomeFresh(false); setEvening(true); up({ phase: 'home' }); } };
     const id = setInterval(check, 15000); return () => clearInterval(id);   // only while you're playing: opening the game after hours goes straight home
   }, [settled, s.phase, quiet]);
   const [openNote, setOpenNote] = useState(false);
@@ -171,7 +172,8 @@ export default function App() {
     play('ui_tap', 0.5); const a = action ?? k;
     if (a === 'out' || k === 'door') {
       if (s.homeTask) { homeSay(t('Finish what you\'re doing first.', '先把手上的事做完吧。')); return; }
-      if (!officeOpen()) { homeSay(new Date().getHours() < 8 ? t('Too early: the office opens at 8:00.', '太早啦，公司 8:00 才开门。') : t('The office is closed until 8:00 tomorrow. Rest up!', '公司已经下班了，明早 8:00 开门。好好休息！')); return; }
+      testVisit.current = !officeOpen() && TEST_ANYTIME;
+      if (!officeOpen() && !TEST_ANYTIME) { homeSay(new Date().getHours() < 8 ? t('Too early: the office opens at 8:00.', '太早啦，公司 8:00 才开门。') : t('The office is closed until 8:00 tomorrow. Rest up!', '公司已经下班了，明早 8:00 开门。好好休息！')); return; }
       setTowel(false); setBackAt(undefined); setArrive(Date.now()); up({ phase: 'free' }); return;
     }
     if ((a === 'lampOn' || a === 'lampOff') && id) { const l = [...s.lamps]; l[+id.slice(4)] = a === 'lampOn'; up({ lamps: l }); return; }

@@ -148,4 +148,6 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
   ] };
 // office hours: 8:00 to 17:00, every day (weekends are optional and pay 1.5x)
 export const OPEN_H = 8, CLOSE_H = 17;
+// testing: the front door at home always lets you go to the office, even outside 8:00-17:00 (set false for release)
+export const TEST_ANYTIME = true;
 export const officeOpen = (d = new Date()) => d.getHours() >= OPEN_H && d.getHours() < CLOSE_H;
