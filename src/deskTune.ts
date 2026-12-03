@@ -94,6 +94,18 @@ export const BAKED: Record<string, Tune> = {   // set by the player in the tuner
   'bb:small:sticky_notes@shelf-r': { flip: true, dx: 12, dy: 18 },
   'bb:small:sticky_notes@upper-r': { flip: true, dx: 6, dy: 18 },
   'bb:small:sticky_notes@desk-r': { flip: true, dx: 2, dy: 18, k: 0.8 },
+  'bb:wide:perfume_tray@desk-l': { k: 0.85, dx: -14, dy: -4 },
+  'bb:wide:perfume_tray@upper-l': { k: 0.8, dx: 2, dy: 20 },
+  'bb:wide:perfume_tray@upper-r': { flip: true, dx: -2, dy: 14, k: 0.8 },
+  'bb:wide:perfume_tray@desk-r': { flip: true, k: 0.85, dx: 46, dy: -6 },
+  'bb:wide:perfume_tray@shelf-r': { flip: true, k: 0.85, dx: 0, dy: 22 },
+  'bb:wide:perfume_tray@shelf-l': { dx: 0, dy: 22, k: 0.85 },
+  'bb:wide:snack_organiser@upper-l': { k: 0.8, dx: 16, dy: 16 },
+  'bb:wide:snack_organiser@shelf-l': { k: 0.75, dx: 2, dy: 18 },
+  'bb:wide:snack_organiser@shelf-r': { flip: true, dx: 2, dy: 22, k: 0.75 },
+  'bb:wide:snack_organiser@upper-r': { flip: true, k: 0.8, dx: -16, dy: 12 },
+  'bb:wide:snack_organiser@desk-r': { flip: true, k: 0.8, dx: 34, dy: -4 },
+  'bb:wide:snack_organiser@desk-l': { k: 0.8, dx: -32, dy: 0 },
 };
 const KEY = 'deskTune';
 let local: Record<string, Tune> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })();
