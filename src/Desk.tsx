@@ -239,7 +239,9 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
           <span className="item-ghost" style={{ ...pct(held.px + held.ox - bw / 2, held.py + held.oy - bh), width: `${bw * k}%`, height: `${(bh / H) * 100}%` }}>
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
-      {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} close={() => setTuning(null)} refit={() => { const pl = { ...place }; if (pl[tuning.id] && !fits(tuning.id, pl[tuning.id]!)) { pl[tuning.id] = null; pl[tuning.id] = freeSlot(tuning.id, pl); up({ place: pl }); } }} />}
+      {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} pool={s.desk} close={() => setTuning(null)}
+        put={(id, sl) => { const pl = { ...place }; for (const [k, v] of Object.entries(pl)) if (v === sl) pl[k] = null; pl[id] = sl; up({ place: pl }); setTuning({ id, sl }); }}
+        refit={() => { const pl = { ...place }; if (pl[tuning.id] && !fits(tuning.id, pl[tuning.id]!)) { pl[tuning.id] = null; pl[tuning.id] = freeSlot(tuning.id, pl); up({ place: pl }); } }} />}
 
       {live && s.desk.length > 0 && (
         <div className={`desk-storage card${mode === 'gifts' && all && tut === 3 ? ' tut-glow' : ''}${drawer ? ' open' : ''}${held?.dragging && held.from ? ' drop' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
@@ -442,7 +444,7 @@ const KIND_NAME: Record<string, string> = Object.fromEntries(KINDS);
 const sideName = (sl: string) => (groupOf(sl).endsWith('-l') ? t('left ', '左边') : t('right ', '右边'));
 /** "Left desk 2", "右边墙架 1" */
 export const spotName = (sl: string) => { const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
-function TunePanel({ id, sl, close, refit }: { id: string; sl: string; close: () => void; refit: () => void }) {
+function TunePanel({ id, sl, pool, close, refit, put }: { id: string; sl: string; pool: string[]; close: () => void; refit: () => void; put: (id: string, sl: string) => void }) {
   const grp = groupOf(sl);
   const [scope, setScope] = useState<'here' | 'side' | 'all'>(ownTune(id, sl) ? 'here' : ownTune(id, grp) ? 'side' : ownTune(id, '*') ? 'all' : 'side');
   const [copied, setCopied] = useState(false);
@@ -461,6 +463,15 @@ function TunePanel({ id, sl, close, refit }: { id: string; sl: string; close: ()
   return (
     <div className="tune-panel card" onPointerDown={(e) => e.stopPropagation()}>
       <div className="tune-head"><b>{item(id).name || id}</b><span>{spotName(sl)}</span><button className="linkish" onClick={close}>✕</button></div>
+      {/* pick any thing you own for this spot, or move this thing to any spot it fits (whatever is there goes to the backpack) */}
+      <div className="tune-pick">
+        <label>{t('Thing', '物品')}<select value={id} onChange={(e) => put(e.target.value, sl)}>
+          {[...new Set([id, ...pool])].filter((p) => p === id || fits(p, sl)).map((p) => ({ p, n: item(p).name || p })).sort((a, b) => a.n.localeCompare(b.n)).map(({ p, n }) => <option key={p} value={p}>{n}</option>)}
+        </select></label>
+        <label>{t('Spot', '位置')}<select value={sl} onChange={(e) => put(id, e.target.value)}>
+          {SLOTS.filter((x) => x.id === sl || fits(id, x.id)).map((x) => <option key={x.id} value={x.id}>{spotName(x.id)}</option>)}
+        </select></label>
+      </div>
       <div className="tune-sec">{t('Can go on', '能放在哪里')}</div>
       <div className="tune-kinds">{KINDS.map(([k, name]) => (
         <label key={k} className={kinds.includes(k) ? 'on' : ''}><input type="checkbox" checked={kinds.includes(k)} onChange={() => toggleKind(k)} />{name}</label>))}</div>
