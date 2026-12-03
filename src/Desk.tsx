@@ -5,7 +5,7 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite } from './deskSlots';
+import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 
@@ -253,9 +253,9 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
               {!held?.dragging && wears.length > 0 && <div className="pet-wear">
                 <div className="sub">{t('For your pet', '给宠物戴的')}</div>
                 {wears.map((w) => (
-                  <button key={w} className={`drawer-item${s.petWear === w ? ' on' : ''}`} onClick={() => { tap(); up({ petWear: s.petWear === w ? null : w }); }}>
+                  <button key={w} className={`drawer-item${s.petWear.includes(w) ? ' on' : ''}`} onClick={() => { tap(); up({ petWear: toggleWear(s.petWear, w) }); }}>
                     <span className="wear-pic" style={{ backgroundImage: `url(${A}ob/pets/${s.pet}_${wearKey(w)}.png)` }} />
-                    <span>{WEAR_NAMES[w]}</span><small>{s.petWear === w ? t('Wearing · take off', '戴着呢 · 摘下') : t('Put it on', '给宠物戴上')}</small></button>))}
+                    <span>{WEAR_NAMES[w]}</span><small>{s.petWear.includes(w) ? t('Wearing · take off', '戴着呢 · 摘下') : t('Put it on', '给宠物戴上')}</small></button>))}
               </div>}
               {!held?.dragging && stored.map((id) => (
                 <button key={id} className="drawer-item" onPointerDown={(e) => fromDrawer(id, e)} title={ZH ? `${item(id).name}：拖到桌上，或者点一下再选位置` : `${item(id).name}: drag it onto your desk, or click it and pick a spot`}>

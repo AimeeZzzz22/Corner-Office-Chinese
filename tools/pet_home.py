@@ -280,10 +280,13 @@ LABELS = ['站着', '眨眼', '移动①', '移动②', '移动③', '移动④'
 # ------------------------------------------------------------------ things a pet can wear (from blind packs), in the
 # colours of their pack pictures. Each returns {(x, y): colour} around an anchor; pixels the animal already has in ink
 # (eyes, mouth) are left alone, so a hat never covers an eye.
-WEAR = ['tiny_scarf', 'pet_hat', 'pet_bow']
+# a head thing (hat OR bow) and the scarf can be worn together, so every mix gets its own sheets; the file suffix lists
+# them head-thing first: bunny_home_pet_bow_tiny_scarf.png
+WEAR = ['pet_hat', 'pet_bow', 'tiny_scarf']
+SETS = [('tiny_scarf',), ('pet_hat',), ('pet_bow',), ('pet_hat', 'tiny_scarf'), ('pet_bow', 'tiny_scarf')]
 HAT = dict(B=hx('#8cc0ec'), D=hx('#5b7d9a'), T=hx('#e8eef5'))
 SCARF = dict(B=hx('#ec6f84'), D=hx('#c15b6c'), F=hx('#f5d08a'))
-BOW = dict(B=hx('#f39ab0'), D=hx('#c77e90'))
+BOW = dict(B=hx('#ff5d8f'), D=hx('#c2185b'), H=hx('#ffc6da'))   # a strong pink so it shows on every coat
 def hat_px(cx, y, wide=3):
   p = {}
   for x in range(cx - wide, cx + wide + 1): p[(x, y)] = HAT['D']                       # brim
@@ -298,51 +301,57 @@ def scarf_px(x0, x1, y, tail_x, tail=2):
   p[(tail_x, y + 2 + tail)] = SCARF['F']                                                  # little tassel
   return p
 def bow_px(bx, by):
+  # two loops (2 wide, 3 tall) either side of a dark knot, a light glint on each loop, and two short ribbon ends
   p = {}
-  for dy in (-1, 0, 1): p[(bx - 2, by + dy)] = BOW['B']; p[(bx + 2, by + dy)] = BOW['B']
-  p[(bx - 1, by)] = BOW['B']; p[(bx + 1, by)] = BOW['B']; p[(bx, by)] = BOW['D']
+  for lx in (bx - 3, bx - 2, bx + 2, bx + 3):
+    for dy in (-1, 0, 1): p[(lx, by + dy)] = BOW['B']
+  p[(bx - 3, by - 1)] = BOW['H']; p[(bx + 2, by - 1)] = BOW['H']
+  p[(bx - 3, by + 1)] = BOW['D']; p[(bx + 3, by + 1)] = BOW['D']
+  p[(bx - 1, by)] = BOW['D']; p[(bx + 1, by)] = BOW['D']; p[(bx, by)] = BOW['D']; p[(bx, by - 1)] = BOW['D']
+  p[(bx - 1, by + 2)] = BOW['D']; p[(bx + 1, by + 2)] = BOW['D']
   return p
 def wear_px(wear, anc):
   if wear == 'pet_hat': return hat_px(*anc['hat'])
   if wear == 'tiny_scarf': x0, x1, y = anc['neck']; return scarf_px(x0, x1, y, x0)
   return bow_px(*anc['bow'])
 
-def cel(pet, pose, k, wear=None):
+def cel(pet, pose, k, wears=()):
   d = PETS[pet]
   pal = {key: (hx(v) if isinstance(v, str) and v.startswith('#') else tuple(hx(x) for x in v) if key == 'legs' else v) for key, v in d.items()}
   c = quad(pal, pose, k, d['kind']) if d['fn'] == 'quad' else {'bunny': bunny, 'hamster': hamster, 'duck': duck, 'frog': frog}[d['fn']](pal, pose, k)
-  if wear:
+  for wear in wears:
     for (x, y), col in wear_px(wear, c.anc).items():
       if c.p.get((x, y)) != INK: c.put(x, y, col)
   return c
 
 # the front-facing desk pet (ob/pets/<pet>.png, two 16x20 frames, all eight share one body shape): same things, drawn on
 # top with an outline where they stick out past the animal
-FRONT = dict(hat=(7, 5), neck=(2, 13, 12), bow=(11, 5))
-def front(pet, wear):
-  im = Image.open(OUT + pet + '.png').convert('RGBA')
+def front_px(wear):
+  if wear == 'pet_hat': h = hat_px(7, 5, 3); return h | {(x + 1, y): c for (x, y), c in h.items()}   # one pixel wider, centred on the 16-wide head
+  if wear == 'tiny_scarf': px = scarf_px(2, 13, 12, 11); px.update({(10, y): c for (x, y), c in px.items() if x == 11 and y > 13}); return px
+  return bow_px(11, 4)
+def front(pet, wears):
+  im = Image.open(OUT + pet + '.png').convert('RGBA'); base = im.copy()
   for f in range(im.width // 16):
-    if wear == 'pet_hat': h = hat_px(7, 5, 3); px = h | {(x + 1, y): c for (x, y), c in h.items()}   # one pixel wider, centred on the 16-wide head
-    elif wear == 'tiny_scarf': px = {k: v for k, v in scarf_px(2, 13, 12, 11).items()}; px.update({(10, y): c for (x, y), c in px.items() if x == 11 and y > 13})
-    else: px = bow_px(11, 5)
-    new = set()
-    for (x, y), col in px.items():
-      X = f * 16 + x
-      if 0 <= x < 16 and 0 <= y < 20:
-        if wear == 'tiny_scarf' and im.getpixel((X, y))[3] == 0 and y <= 13: continue   # the scarf stays on the body
-        im.putpixel((X, y), col + (255,)); new.add((X, y))
-    for (X, y) in new:
-      for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        q = (X + dx, y + dy)
-        if q not in new and f * 16 <= q[0] < f * 16 + 16 and 0 <= q[1] < 20 and im.getpixel(q)[3] == 0: im.putpixel(q, INK + (255,))
-  im.save(OUT + pet + '_' + wear + '.png')
+    for wear in wears:
+      new = set()
+      for (x, y), col in front_px(wear).items():
+        X = f * 16 + x
+        if 0 <= x < 16 and 0 <= y < 20:
+          if wear == 'tiny_scarf' and base.getpixel((X, y))[3] == 0 and y <= 13: continue   # the scarf stays on the body
+          im.putpixel((X, y), col + (255,)); new.add((X, y))
+      for (X, y) in new:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+          q = (X + dx, y + dy)
+          if q not in new and f * 16 <= q[0] < f * 16 + 16 and 0 <= q[1] < 20 and im.getpixel(q)[3] == 0: im.putpixel(q, INK + (255,))
+  im.save(OUT + pet + '_' + '_'.join(wears) + '.png')
 
 def build(pet):
-  for wear in [None] + WEAR:
+  for wears in [()] + SETS:
     sheet = Image.new('RGBA', (W * len(POSES), H), (0, 0, 0, 0))
-    for i, (p, k) in enumerate(POSES): sheet.paste(cel(pet, p, k, wear).img(), (W * i, 0))
-    sheet.save(OUT + pet + '_home' + ('_' + wear if wear else '') + '.png')
-    if wear: front(pet, wear)
+    for i, (p, k) in enumerate(POSES): sheet.paste(cel(pet, p, k, wears).img(), (W * i, 0))
+    sheet.save(OUT + pet + '_home' + ('_' + '_'.join(wears) if wears else '') + '.png')
+    if wears: front(pet, wears)
 
 if __name__ == '__main__':
   for p in PETS: build(p)

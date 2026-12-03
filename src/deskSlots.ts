@@ -69,7 +69,12 @@ export const WEARABLE = ['pet:tiny_scarf', 'pet:pet_hat', 'pet:pet_bow'];
 export const wearKey = (id: string) => id.split(':')[1];   // 'pet:tiny_scarf' -> 'tiny_scarf' (sheet suffix)
 export const WEAR_NAMES: Record<string, string> = { 'pet:tiny_scarf': t('Tiny scarf', '迷你围巾'), 'pet:pet_hat': t('Pet hat', '宠物小帽'), 'pet:pet_bow': t('Pet bow', '宠物蝴蝶结') };
 /** the pet's picture name with what it's wearing: 'bunny' or 'bunny_pet_hat' (ob/pets/<this>.png, <this>_home.png is bunny_home_pet_hat) */
-export const petSprite = (pet: string, wear: string | null) => (wear ? `${pet}_${wearKey(wear)}` : pet);
+export const petSprite = (pet: string, wear: string[]) => [pet, ...WEAR_ORDER.filter((w) => wear.includes(w)).map(wearKey)].join('_');
+// the order the picture names list them in: the head thing, then the scarf (bunny_pet_bow_tiny_scarf)
+const WEAR_ORDER = ['pet:pet_hat', 'pet:pet_bow', 'pet:tiny_scarf'];
+/** a hat and a bow both go on the head, so one replaces the other; the scarf goes with either */
+export const toggleWear = (cur: string[], w: string) => cur.includes(w) ? cur.filter((x) => x !== w)
+  : [...cur.filter((x) => w === 'pet:tiny_scarf' || x === 'pet:tiny_scarf'), w];
 const NOT_DESK = new Set(['pet:pet_bed', 'pet:food_bowl', ...WEARABLE]);
 export const deskable = (id: string) => DESK_CATS.includes(id.split(':')[0]) && !NOT_DESK.has(id);
 export const bbId = (id: string) => `bb:${id}`;

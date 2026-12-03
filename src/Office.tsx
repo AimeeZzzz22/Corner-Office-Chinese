@@ -1,3 +1,4 @@
+import { petSprite } from './deskSlots';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from './lang';
 import { COWORKERS, Company, CoworkerId, HomeAct, Seat, BATH_TILES } from './data';
@@ -113,7 +114,7 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string | null; lamps?: boolean[]; clothes?: HTMLCanvasElement | null };   // a treat waiting in the fridge; the welcome gift still waiting
+  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; lamps?: boolean[]; clothes?: HTMLCanvasElement | null };   // a treat waiting in the fridge; the welcome gift still waiting
   onSpot?: (kind: 'food' | 'fridge' | 'surprise') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
   actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
@@ -210,7 +211,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     const p = me.current;
     // at home: the pet you chose at onboarding has its own day (real time). It sleeps in its bed at night and over lunch,
     // and in between it wanders, comes to sit by you, naps or plays. Click it for a cuddle.
-    const petId = extrasRef.current?.pet, wearSfx = extrasRef.current?.petWear ? '_' + extrasRef.current.petWear.split(':')[1] : '', petImg = petId ? img(`ob/pets/${petId}${wearSfx}.png`) : null, petPose = petId ? img(`ob/pets/${petId}_home${wearSfx}.png`) : null;   // wearing a scarf, hat or bow: its own sheets
+    const petId = extrasRef.current?.pet, wearSfx = petId ? petSprite(petId, extrasRef.current?.petWear ?? []).slice(petId.length) : '', petImg = petId ? img(`ob/pets/${petId}${wearSfx}.png`) : null, petPose = petId ? img(`ob/pets/${petId}_home${wearSfx}.png`) : null;   // wearing a scarf, hat or bow: its own sheets
     const petOpen = routes(g, co.start), petBed = co.petBed ?? null;
     const petTiles: Tile[] = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.walk[y][x] === '1' && petOpen.pathTo([x, y])) petTiles.push([x, y]);
     const pt0: Tile = petBed ? petOpen.nearest(petBed[0], petBed[1] + 12) : co.start;
