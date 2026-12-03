@@ -303,6 +303,8 @@ const PET_NAMES: Record<string, string> = ZH ? { orange_cat: '橘猫', tuxedo_ca
 const TAB_LABEL: Record<string, string> = { Skin: t('Skin', '肤色'), Eyes: t('Eyes', '眼睛'), Hair: t('Hair', '发型'), Top: t('Top', '上衣'), Bottom: t('Bottom', '下装'), Extras: t('Extras', '配饰'), 'Pet & birthday': t('Pet & birthday', '桌宠和生日') };
 const HAIR_LABEL: Record<string, string> = ZH ? { Ginger: '姜红', Chestnut: '栗色', Brown: '棕色', 'Dark brown': '深棕', Grey: '灰色', Black: '黑色', Blonde: '金色', Pink: '粉色', Lavender: '薰衣草紫', Mint: '薄荷绿', Sky: '天蓝' } : {};
 export const petName = (k: string) => PET_NAMES[k] ?? k;
+/** what to call your pet: the name you gave it, else its kind */
+export const petCall = (s: { pet: string; petNick?: string }) => s.petNick?.trim() || petName(s.pet);
 
 // first = picking your first-day look right after the offer letter; otherwise a retake at the badge photo
 export function Booth({ s, parts, up, done, first }: { s: Save; parts: Parts | null; up: (p: Partial<Save>) => void; done: () => void; first: boolean }) {
@@ -356,6 +358,8 @@ export function Booth({ s, parts, up, done, first }: { s: Save; parts: Parts | n
           {petTab && <>
             <div className="label">{t('Pick a desk pet', '选一只桌宠')}</div>
             <div className="pets">{Object.keys(PET_NAMES).map((k) => <button key={k} className={k === s.pet && (chosen.has('Pet & birthday') || !first) ? 'tile pet on' : 'tile pet'} onClick={() => { tap(); up({ pet: k }); pick('Pet & birthday'); }}><PetSprite pet={k} scale={3} still /><span>{PET_NAMES[k]}</span></button>)}</div>
+            <label className="pet-nick"><b>{t('Its name', '给它起个名字')} <span className="opt">{t('optional', '可选')}</span></b>
+              <input value={s.petNick ?? ''} maxLength={12} placeholder={petName(s.pet)} onChange={(e) => up({ petNick: e.target.value })} /></label>
             <div className="bday">
               <b>{t('Your birthday', '你的生日')} <span className="req">{t('required', '必填')}</span></b><div className="sub">{t('Coworkers who like you will send a gift that day. No year needed.', '喜欢你的同事会在那天送你礼物。不用填年份。')}</div>
               <div className="row">
@@ -392,7 +396,7 @@ export function Badge({ s, sheet, retake, next }: { s: Save; sheet: HTMLCanvasEl
             <div className="sub caps">{t('ROLE', '职位')}</div><div className="v">{L.title}</div>
             <div className="row two">
               <div><div className="sub caps">{t('BIRTHDAY', '生日')}</div><div className="v">{s.birthday ? (ZH ? `${s.birthday.m + 1}月${s.birthday.d}日` : `${MONTHS[s.birthday.m]} ${s.birthday.d}`) : '—'}</div></div>
-              <div><div className="sub caps">{t('DESK PET', '桌宠')}</div><div className="row"><PetSprite pet={s.pet} scale={2} still /><span className="v small">{petName(s.pet)}</span></div></div>
+              <div><div className="sub caps">{t('DESK PET', '桌宠')}</div><div className="row"><PetSprite pet={s.pet} scale={2} still /><span className="v small">{petCall(s)}</span></div></div>
             </div>
           </div>
         </div>

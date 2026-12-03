@@ -1,12 +1,14 @@
 // The pet's card: how close you are (affection and its tiers) and today's care. Opened by tapping the pet, at the desk
 // or at home.
 import { t } from './lang';
-import { petName } from './Onboarding';
+import { useState } from 'react';
+import { petName, petCall } from './Onboarding';
 import { TIERS, tierOf, careToday, careUpdate, cleanName, PATS_A_DAY, CARE } from './pet';
 import { PetCare } from './pet';
 
-interface S { pet: string; petLove: number; petTierSeen: number; petCare: PetCare | null; pack: Record<string, number>; petToysSeen: string[] }
+interface S { pet: string; petNick: string; petLove: number; petTierSeen: number; petCare: PetCare | null; pack: Record<string, number>; petToysSeen: string[] }
 export default function PetCard({ s, up, close, heart, tap }: { s: S; up: (p: Partial<S>) => void; close: () => void; heart: () => void; tap: () => void }) {
+  const [naming, setNaming] = useState(false);
   const tier = tierOf(s.petLove), next = TIERS[tier + 1], c = careToday(s.petCare);
   const from = TIERS[tier].at, pct = next ? Math.min(100, ((s.petLove - from) / (next.at - from)) * 100) : 100;
   const fresh = tier > s.petTierSeen;   // a tier reached since you last looked
@@ -18,7 +20,12 @@ export default function PetCard({ s, up, close, heart, tap }: { s: S; up: (p: Pa
   ];
   return (
     <div className="pet-card card" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      <div className="pc-head"><b>{petName(s.pet)}</b><span className="pc-tier">{TIERS[tier].name}</span>
+      <div className="pc-head">
+        {naming ? <input className="pc-name-in" autoFocus maxLength={12} defaultValue={s.petNick} placeholder={petName(s.pet)}
+            onBlur={(e) => { up({ petNick: e.target.value.trim() }); setNaming(false); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setNaming(false); }} />
+          : <button className="pc-name" title={t('Rename', '改名字')} onClick={() => { tap(); setNaming(true); }}><b>{petCall(s)}</b><i>✎</i></button>}
+        {s.petNick.trim() && !naming && <span className="pc-kind">{petName(s.pet)}</span>}
+        <span className="pc-tier">{TIERS[tier].name}</span>
         <button className="linkish" onClick={() => { if (fresh) up({ petTierSeen: tier }); close(); }}>✕</button></div>
       {fresh && <div className="pc-new">🎉 {t('New level: ', '好感升级：')}<b>{TIERS[tier].name}</b><br /><span>{t('Unlocked: ', '解锁了：')}{TIERS[tier].unlock}</span></div>}
       <div className="pc-bar"><i style={{ width: `${pct}%` }} /></div>

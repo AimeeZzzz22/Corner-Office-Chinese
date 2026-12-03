@@ -1989,3 +1989,12 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .pc-tiers li.on { color: var(--ink); } .pc-tiers li.on::before { background: #ff8fb1; color: #fff; }
 .pc-tiers li b { white-space: nowrap; } .pc-tiers li span { min-width: 0; }
 .pc-foot { color: #8a7f76; font-size: 11px; line-height: 1.4; }
+/* naming your pet */
+.pc-name { display: flex; align-items: baseline; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink); min-width: 0; }
+.pc-name b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+.pc-name i { font-style: normal; font-size: 12px; color: #b0a39a; } .pc-name:hover i { color: #b0607c; }
+.pc-name-in { font: inherit; font-size: 15px; width: 130px; padding: 2px 6px; border: 1px solid #ff9dbb; border-radius: 8px; outline: none; }
+.pc-kind { font-size: 12px; color: #9a8f88; white-space: nowrap; }
+.pet-nick { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 4px; }
+.pet-nick .opt { font-weight: 400; font-size: 12px; color: #9a8f88; }
+.pet-nick input { font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #e3d8cc; max-width: 240px; }
