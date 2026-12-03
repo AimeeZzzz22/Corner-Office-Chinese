@@ -46,6 +46,9 @@ function usePics(pet: string): Pics {
   return ref.current;
 }
 function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[] } = {}) {
+  // start every frame from a clean slate: a mirror or flat-lay left switched on (say a frame cut short while pictures
+  // load) would otherwise build up and slide the whole desk off to one side
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
   x.clearRect(0, 0, W, H);
   if (pics.back.complete) x.drawImage(pics.back, 0, 0);
   const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
@@ -55,7 +58,7 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
     x.globalAlpha = opts.lifted === it.id ? 0.3 : 1;
     if (it.src) {   // from a blind pack or the shop; a picture on the wall slants with the wall (2:1, like the shelves)
-      if (!pics.atlas.complete) continue;
+      if (!pics.atlas.complete) { if (tu.flip) x.restore(); continue; }   // not loaded yet: undo the mirror before moving on
       if (lean) {
         // hung on the wall: the picture keeps its own look (upright), on a string from a little nail; the string is
         // tied to the frame itself (found from the picture's own pixels), tipped a touch towards the wall's slope
