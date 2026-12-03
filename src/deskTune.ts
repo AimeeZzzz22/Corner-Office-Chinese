@@ -2,7 +2,7 @@
 // every spot at once with the key "<item>@*"). Tuned in the desk view (Settings > tune); the tuner keeps its changes in
 // this browser (localStorage 'deskTune') and can copy them out, to be written into BAKED below for everyone.
 export interface Tune { k?: number; flip?: boolean; dx?: number; dy?: number; flat?: boolean }   // flat: lying down on the surface
-export const BAKED: Record<string, Tune> = {   // set by the player in the tuner (2026-12-02, more on 2026-12-03, incl. whole-side tunes)
+export const BAKED: Record<string, Tune> = {   // set by the player in the tuner (2026-12-02/03, incl. whole-side tunes)
   'bb:small:film_camera@shelf-rb1': { k: 0.7, flip: true, dx: 2, dy: 14 },
   'bb:fav:rio@*': { k: 1.6, flat: true },   // the idea notebook lies open, flat on the desk
   'bb:small:pen_cup@shelf-rt2': { k: 0.8, dx: -2, dy: 4 },
@@ -40,6 +40,27 @@ export const BAKED: Record<string, Tune> = {   // set by the player in the tuner
   'lamp@upper-l': { dx: 0, dy: 6 },
   'lamp@upper-r': { flip: true, dx: 0, dy: 6 },
   'lamp@desk-r': { flip: true, dx: -6, dy: 4 },
+  'bb:pet:toy_mouse@pet-r': { flip: true, k: 0.7, flat: false },
+  'bb:pet:toy_mouse@pet-l': { k: 0.75 },
+  'bb:small:crystal@desk-l': { k: 0.6, dx: 0, dy: 6 },
+  'bb:small:crystal@upper-l': { k: 0.55, dx: -6, dy: 12 },
+  'bb:small:crystal@upper-r': { k: 0.6, dx: 0, dy: 4, flip: true },
+  'bb:small:crystal@desk-r': { k: 0.6, flip: true, dx: -6, dy: 4 },
+  'bb:small:desk_fan@desk-l': { k: 0.75, dx: 0, dy: 8, flip: false },
+  'bb:small:desk_fan@upper-l': { k: 0.65, dx: -14, dy: 12 },
+  'bb:small:desk_fan@shelf-l': { k: 0.9 },
+  'bb:small:desk_fan@desk-r': { k: 0.75, flip: true, dx: -8, dy: 12 },
+  'bb:small:desk_fan@upper-r': { flip: true, k: 0.65, dx: -8, dy: 0 },
+  'bb:small:file_box@desk-l': { dx: 0, dy: 16 },
+  'bb:small:file_box@upper-l': { dx: 16, dy: 12 },
+  'bb:small:file_box@upper-r': { flip: true, dx: -2, dy: 16 },
+  'bb:small:file_box@desk-r': { flip: true, dx: -12, dy: 20 },
+  'bb:small:file_box@shelf-r': { flip: true, dx: 0, dy: 14 },
+  'bb:small:file_box@shelf-l': { dx: 0, dy: 14, k: 0.85 },
+  'bb:small:film_camera@desk-l': { k: 0.7, dx: 18, dy: 6 },
+  'bb:small:film_camera@upper-l': { k: 0.65, dx: -6, dy: 22 },
+  'bb:small:film_camera@upper-r': { flip: true, k: 0.75, dx: -8, dy: 16 },
+  'bb:small:film_camera@desk-r': { flip: true, dx: -2, dy: 16, k: 0.75 },
 };
 const KEY = 'deskTune';
 let local: Record<string, Tune> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })();
@@ -67,6 +88,7 @@ export const onTune = (f: () => void) => { subs.add(f); return () => { subs.dele
 export const BAKED_FITS: Record<string, string[]> = {   // set by the player in the tuner
   'bb:fav:rio': ['desk'],   // lies flat, so only on the desk: shelves hold things that stand up
   clipboard: ['desk', 'upper'],
+  'bb:small:desk_fan': ['desk', 'upper'],
 };
 const FKEY = 'deskFits';
 let localFits: Record<string, string[]> = (() => { try { return JSON.parse(localStorage.getItem(FKEY) ?? '{}'); } catch { return {}; } })();
