@@ -1,12 +1,13 @@
 import { t } from './lang';
 import { fitsOverride } from './deskTune';
+import { TOYS } from './pet';
 // ---------------- where things can go on the player's desk ----------------
 // All numbers are in the desk picture's own pixels (1280 x 832, public/assets/ob/starter/back.png).
 // A slot's [x, y] is where the bottom-middle of an item stands. Each slot has a kind: what sort of place it is.
 // Each item lists the kinds of slot it may go in, so a mug can be kept off the wall shelves, say.
 // To add a slot or let an item go somewhere new, edit the lists below.
 
-export type SlotKind = 'desk' | 'upper' | 'shelf' | 'wall';   // upper: the top of the desk's raised back
+export type SlotKind = 'desk' | 'upper' | 'shelf' | 'wall' | 'pet';   // pet: on the floor beside your pet, for its toys   // upper: the top of the desk's raised back
 
 export interface Slot { id: string; kind: SlotKind; at: [number, number]; lean?: -1 | 1 }   // lean: which wall a hanging picture is on (it slants with the wall)
 export const SLOTS: Slot[] = [
@@ -24,6 +25,9 @@ export const SLOTS: Slot[] = [
   { id: 'upper-r1', kind: 'upper', at: [780, 340] },
   { id: 'upper-r2', kind: 'upper', at: [880, 390] },
   { id: 'upper-r3', kind: 'upper', at: [980, 440] },
+  // on the floor either side of the pet, for its toys
+  { id: 'pet-l1', kind: 'pet', at: [410, 752] },
+  { id: 'pet-r1', kind: 'pet', at: [585, 752] },
   // the four wall shelves, two spots each
   { id: 'shelf-lt1', kind: 'shelf', at: [288, 268] },
   { id: 'shelf-lt2', kind: 'shelf', at: [384, 220] },
@@ -65,14 +69,14 @@ export const STARTER = ITEMS.filter((i) => i.starter !== false);
 // Furniture, rugs, wallpaper and garlands don't fit on a desk, so blind packs no longer hold them.
 const DESK_CATS = ['small', 'wide', 'lamp', 'riser', 'fav', 'pet', 'wall_frame', 'wall_board', 'trailing'];
 // things the pet wears: they live in the backpack and go on the pet, not on the desk
-export const WEARABLE = ['pet:tiny_scarf', 'pet:pet_hat', 'pet:pet_bow'];
+export const WEARABLE = ['pet:tiny_scarf', 'pet:pet_hat', 'pet:pet_bow', 'pet:flower_crown', 'pet:little_crown'];   // the last two come from the pet's affection
 export const wearKey = (id: string) => id.split(':')[1];   // 'pet:tiny_scarf' -> 'tiny_scarf' (sheet suffix)
-export const WEAR_NAMES: Record<string, string> = { 'pet:tiny_scarf': t('Tiny scarf', '迷你围巾'), 'pet:pet_hat': t('Pet hat', '宠物小帽'), 'pet:pet_bow': t('Pet bow', '宠物蝴蝶结') };
+export const WEAR_NAMES: Record<string, string> = { 'pet:tiny_scarf': t('Tiny scarf', '迷你围巾'), 'pet:pet_hat': t('Pet hat', '宠物小帽'), 'pet:pet_bow': t('Pet bow', '宠物蝴蝶结'), 'pet:flower_crown': t('Flower crown', '小花环'), 'pet:little_crown': t('Little crown', '小皇冠') };
 /** the pet's picture name with what it's wearing: 'bunny' or 'bunny_pet_hat' (ob/pets/<this>.png, <this>_home.png is bunny_home_pet_hat) */
 export const petSprite = (pet: string, wear: string[]) => [pet, ...WEAR_ORDER.filter((w) => wear.includes(w)).map(wearKey)].join('_');
 // the order the picture names list them in: the head thing, then the scarf (bunny_pet_bow_tiny_scarf)
-const WEAR_ORDER = ['pet:pet_hat', 'pet:pet_bow', 'pet:tiny_scarf'];
-/** a hat and a bow both go on the head, so one replaces the other; the scarf goes with either */
+const WEAR_ORDER = ['pet:pet_hat', 'pet:pet_bow', 'pet:flower_crown', 'pet:little_crown', 'pet:tiny_scarf'];
+/** a hat, bow or crown all go on the head, so one replaces another; the scarf goes with any of them */
 export const toggleWear = (cur: string[], w: string) => cur.includes(w) ? cur.filter((x) => x !== w)
   : [...cur.filter((x) => w === 'pet:tiny_scarf' || x === 'pet:tiny_scarf'), w];
 const NOT_DESK = new Set(['pet:pet_bed', 'pet:food_bowl', ...WEARABLE]);
@@ -84,7 +88,7 @@ const BLIND = new Map<string, DeskItem>();
 const SIZE: Record<string, number> = { 'small:file_box': 1.4, 'wide:snack_organiser': 2.6, 'wide:perfume_tray': 2.4, 'wide:tea_set': 2.4, 'wide:record_player': 2.6, 'wide:sewing_machine': 2.4, 'small:desk_calendar': 1.6, 'small:film_camera': 1.6, 'small:pumpkin_mug': 1.6, 'small:polaroids': 1.7, 'small:washi_tape': 1.6 };
 export function registerBlind(list: { id: string; name: string; x: number; y: number; w: number; h: number }[]) {
   for (const i of list) if (deskable(i.id)) { const k = SIZE[i.id] ?? 2; BLIND.set(bbId(i.id), { id: bbId(i.id), name: i.name, line: '', box: [0, 0, Math.round(i.w * k), Math.round(i.h * k)], src: [i.x, i.y, i.w, i.h], sk: k,
-    fits: /^wall_/.test(i.id) ? ['wall'] : /^trailing/.test(i.id) ? ['shelf'] : ['desk', 'shelf'], home: '', starter: false }); }
+    fits: TOYS.includes(i.id) ? ['pet'] : /^wall_/.test(i.id) ? ['wall'] : /^trailing/.test(i.id) ? ['shelf'] : ['desk', 'shelf'], home: '', starter: false }); }   // toys go beside the pet
 }
 const baseItem0 = (id: string): DeskItem => ITEMS.find((i) => i.id === id) ?? BLIND.get(id) ?? { id, name: '', line: '', box: [0, 0, 48, 48], fits: ['desk', 'shelf'], home: '', starter: false };
 // anything that can stand on the desk can also stand on the desk's top shelf (the raised back), unless the tuner says otherwise

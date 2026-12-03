@@ -1957,3 +1957,35 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .tune-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .tune-pick label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #8a7f76; min-width: 0; }
 .tune-pick select { width: 100%; min-width: 0; font: inherit; font-size: 13px; color: var(--ink); padding: 4px 6px; border-radius: 8px; border: 1px solid #e3d8cc; background: #fff; text-overflow: ellipsis; }
+/* ---------- your pet: tap target, hearts, and its card (affection + today's care) ---------- */
+.pet-hot { position: absolute; transform: translate(-50%, -100%); background: none; border: 0; border-radius: 40%; cursor: pointer; padding: 0; }
+.pet-hot:hover { background: radial-gradient(closest-side, rgba(255, 220, 150, .35), transparent); }
+.pet-hearts { position: absolute; transform: translate(-50%, -100%); pointer-events: none; display: flex; gap: 2px; font-size: 20px; }
+.pet-hearts i { font-style: normal; animation: petHeart 1.6s ease-out forwards; opacity: 0; }
+.pet-hearts i:nth-child(2) { animation-delay: .18s; } .pet-hearts i:nth-child(3) { animation-delay: .36s; }
+@keyframes petHeart { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 20% { opacity: 1; transform: translateY(0) scale(1.1); } 100% { opacity: 0; transform: translateY(-46px) scale(.9); } }
+.pet-shade { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(20, 16, 24, .25); }
+.pet-card { width: min(330px, 92vw); max-height: 92%; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.home-shade .pet-card { max-height: 88vh; }
+.pc-head { display: flex; align-items: baseline; gap: 8px; } .pc-head b { font-size: 17px; white-space: nowrap; }
+.pc-tier { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #ffe3ec; color: #b23a62; white-space: nowrap; }
+.pc-head .linkish { margin-left: auto; }
+.pc-new { background: #fff4d6; border: 1px solid #f3cf72; border-radius: 10px; padding: 8px 10px; font-size: 13px; line-height: 1.45; }
+.pc-new span { color: #8a6a2a; }
+.pc-bar { height: 10px; border-radius: 999px; background: #f1e7ee; overflow: hidden; } .pc-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff9dbb, #ff5d8f); border-radius: inherit; transition: width .4s; }
+.pc-next { font-size: 12px; color: #7a6d75; line-height: 1.45; }
+.pc-sub { font-size: 12px; color: #8a7f76; margin-top: 4px; }
+.pc-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pc-act { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left; padding: 7px 9px; border-radius: 10px; border: 1px solid #eadfd6; background: #fff; cursor: pointer; font: inherit; font-size: 14px; color: var(--ink); min-width: 0; }
+.pc-act .ic { grid-row: span 2; font-size: 18px; width: 22px; text-align: center; }
+.pc-act span:not(.ic) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-act small { font-size: 11px; color: #b0607c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-act:hover:not(:disabled) { border-color: #ff9dbb; background: #fff6f9; }
+.pc-act.done { background: #f3f7f1; color: #6c8a68; cursor: default; } .pc-act.done small { color: #6c8a68; }
+.pc-act.locked { background: #f5f3f2; color: #a59c97; cursor: default; } .pc-act.locked small { color: #a59c97; }
+.pc-tiers { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; counter-reset: tier; }
+.pc-tiers li { counter-increment: tier; display: grid; grid-template-columns: 22px auto 1fr; gap: 6px; align-items: baseline; font-size: 12px; color: #a59c97; }
+.pc-tiers li::before { content: counter(tier); width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%; background: #eee7e3; font-size: 11px; }
+.pc-tiers li.on { color: var(--ink); } .pc-tiers li.on::before { background: #ff8fb1; color: #fff; }
+.pc-tiers li b { white-space: nowrap; } .pc-tiers li span { min-width: 0; }
+.pc-foot { color: #8a7f76; font-size: 11px; line-height: 1.4; }

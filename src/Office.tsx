@@ -114,7 +114,7 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; lamps?: boolean[]; clothes?: HTMLCanvasElement | null };   // a treat waiting in the fridge; the welcome gift still waiting
+  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null };   // a treat waiting in the fridge; the welcome gift still waiting
   onSpot?: (kind: 'food' | 'fridge' | 'surprise') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
   actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
@@ -215,7 +215,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     const petOpen = routes(g, co.start), petBed = co.petBed ?? null;
     const petTiles: Tile[] = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.walk[y][x] === '1' && petOpen.pathTo([x, y])) petTiles.push([x, y]);
     const pt0: Tile = petBed ? petOpen.nearest(petBed[0], petBed[1] + 12) : co.start;
-    const pet = petImg && petBed ? { x: petBed[0], y: petBed[1], cur: pt0, path: [] as Tile[], mode: 'bed' as 'bed' | 'walk' | 'sit' | 'play', next: 'bed' as 'bed' | 'sit' | 'play', timer: 6 + Math.random() * 6, flip: false, glide: 0, love: 0, anim: null as null | { kind: 'stretch' | 'yawn'; t: number; then?: 'yawn' }, wasAsleep: true } : null;
+    const pet = petImg && petBed ? { x: petBed[0], y: petBed[1], cur: pt0, path: [] as Tile[], mode: 'bed' as 'bed' | 'walk' | 'sit' | 'play' | 'nap', next: 'bed' as 'bed' | 'sit' | 'play' | 'nap', heart: 0, timer: 6 + Math.random() * 6, flip: false, glide: 0, love: 0, anim: null as null | { kind: 'stretch' | 'yawn'; t: number; then?: 'yawn' }, wasAsleep: true } : null;
     petRef.current = pet;
     // coworkers start at their desks; "home" is the free tile right beside the chair, left or right of it on the same row,
     // where they stand up and sit down (never across the desk). Of the two, the one nearer the way out.
@@ -612,7 +612,11 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         // the pet's day: asleep in its bed 21:00-7:00 and over lunch (and whenever you are asleep); otherwise it rests in
         // the bed, wanders, comes to sit beside you or plays. Getting up from a sleep it stretches, then yawns.
         const hr = new Date().getHours(), sleepy = hr >= 21 || hr < 7 || (hr >= 13 && hr < 14) || !!ex?.dark;
-        const goTo = (to: Tile, then: 'bed' | 'sit' | 'play') => { const pth = routes(g, pet.cur, new Set()).pathTo(to); if (pth && pth.length > 1) { pet.path = pth.slice(1); pet.mode = 'walk'; pet.next = then; } else { pet.mode = then === 'bed' ? 'walk' : then; pet.next = then; if (then === 'bed') pet.path = []; } pet.timer = 8 + Math.random() * 10; };
+        // affection: past tier 4 it follows you about at home; at tier 5 it sleeps on the floor by your bed while you sleep.
+        // A care action (water, food...) pops hearts over it.
+        if ((ex?.petHeart ?? 0) !== pet.heart) { pet.heart = ex?.petHeart ?? 0; pet.love = 1.6; }
+        const bedAct = ex?.petBedside && ex?.dark ? co.acts?.find((a) => a.id === 'bed') : undefined, bedSide: Tile | null = bedAct ? petOpen.nearest(...centre(bedAct.stand as Tile)) : null;
+        const goTo = (to: Tile, then: 'bed' | 'sit' | 'play' | 'nap') => { const pth = routes(g, pet.cur, new Set()).pathTo(to); if (pth && pth.length > 1) { pet.path = pth.slice(1); pet.mode = 'walk'; pet.next = then; } else { pet.mode = then === 'bed' ? 'walk' : then; pet.next = then; if (then === 'bed') pet.path = []; } pet.timer = 8 + Math.random() * 10; };
         if (pet.anim) { pet.anim.t += dt; if (pet.anim.t > (pet.anim.kind === 'stretch' ? 1.8 : 1.5)) pet.anim = pet.anim.then ? { kind: pet.anim.then, t: 0 } : null; }
         else if (pet.mode === 'walk') {
           if (pet.path.length) {
@@ -625,7 +629,14 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           } else { pet.mode = pet.next; if (pet.mode === 'sit' && Math.random() < 0.3) pet.anim = { kind: 'yawn', t: -1.5 - Math.random() * 3 }; }
         } else {
           pet.timer -= dt;
-          if (sleepy && pet.mode !== 'bed') goTo(pt0, 'bed');
+          const far = Math.abs(pet.cur[0] - p.cur[0]) + Math.abs(pet.cur[1] - p.cur[1]);
+          if (!sleepy && ex?.petFollow && far > 2 && pet.timer > 0.8) pet.timer = 0.8;            // you walked off: it trots after you
+          if (bedSide) { if (pet.mode !== 'nap') goTo(bedSide, 'nap'); }
+          else if (sleepy && pet.mode !== 'bed') goTo(pt0, 'bed');
+          else if (!sleepy && pet.timer <= 0 && ex?.petFollow && far > 1) {
+            const near = petTiles.filter((q) => { const d = Math.abs(q[0] - p.cur[0]) + Math.abs(q[1] - p.cur[1]); return d >= 1 && d <= 2; });
+            goTo(near.length ? near[Math.floor(Math.random() * near.length)] : pt0, 'sit'); pet.timer = 2 + Math.random() * 3;
+          }
           else if (!sleepy && pet.timer <= 0) {
             const r = Math.random();
             if (r < 0.4) goTo(petTiles[Math.floor(Math.random() * petTiles.length)], Math.random() < 0.5 ? 'sit' : 'play');
@@ -636,7 +647,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         if (pet.anim && pet.anim.t < 0) { /* waiting a moment before a yawn */ }
         if (pet.mode === 'sit' && !pet.path.length && !pet.anim) pet.flip = p.x < pet.x;
         pet.love = Math.max(0, pet.love - dt);
-        const onBed = pet.mode === 'bed', asleep = onBed && (sleepy || Math.floor(t / 20) % 3 !== 2);
+        const onBed = pet.mode === 'bed', asleep = (onBed && (sleepy || Math.floor(t / 20) % 3 !== 2)) || (pet.mode === 'nap' && !pet.path.length);
         if (pet.wasAsleep && !asleep && !pet.anim) pet.anim = { kind: 'stretch', t: 0, then: 'yawn' };   // waking up
         pet.wasAsleep = asleep;
         order.push({ y: onBed ? petBed[1] + 4 : pet.y + 2, draw: () => {

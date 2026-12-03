@@ -8,6 +8,8 @@ import { ALL_TREATS, treatsToday } from './treats';
 import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
+import PetCard from './PetCard';
+import { careUpdate, tierOf, TOYS } from './pet';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 const tap = () => play('ui_tap', 0.4);
@@ -131,13 +133,21 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   const [placing, setPlacing] = useState<{ id: string; from: string | null } | null>(null);   // "Move": choose a spot by clicking
   const [menuFor, setMenuFor] = useState<string | null>(null);   // the little menu over a clicked item
   const [drawer, setDrawer] = useState(false);
-  const [tuning, setTuning] = useState<{ id: string; sl: string } | null>(null);   // the size/facing adjuster is open for this thing in this spot
+  const [tuning, setTuning] = useState<{ id: string; sl: string } | null>(null);
+  const [petOpen, setPetOpen] = useState(false); const [hearts, setHearts] = useState(0);   // the pet's card; hearts popping over it   // the size/facing adjuster is open for this thing in this spot
   const [, retune] = useState(0); useEffect(() => onTune(() => retune((n) => n + 1)), []);
   // first day, once every gift is open: a short hands-on tutorial. 0 click an item, 1 move it or bag it, 2 drag one,
   // 3 the backpack, 4 done
   const [tut, setTut] = useState(0);
   // things from blind packs and the shop live in the backpack too (also the ones bought before they did)
   const [, setReady] = useState(0);
+  useEffect(() => {
+    const toy = Object.entries(s.place).find(([id, sl]) => sl && slot(sl).kind === 'pet' && TOYS.some((x) => bbId(x) === id) && !s.petToysSeen.includes(id));
+    if (!toy) return;
+    const u = careUpdate(s, 'toy', toy[0]); if (!u) return;
+    up(u); play('heart_pop', 0.4); setHearts((n) => n + 1);
+    if (tierOf(u.petLove) > tierOf(s.petLove)) setTimeout(() => setPetOpen(true), 900);
+  }, [s.place]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadItems().then(() => { setReady((n) => n + 1); const miss = Object.keys(s.pack).filter((k) => s.pack[k] > 0 && deskable(k) && !s.desk.includes(bbId(k)));
     // anything sitting somewhere it no longer fits (a picture that was on a shelf) moves to a spot it does fit, or back into the backpack
     const pl = { ...s.place }; let moved = false;
@@ -216,6 +226,10 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
             <i style={{ backgroundPosition: `${st * 25}% 0` }} />
             <span className="desk-plant-tip">{ZH ? `你的绿植 · 一起专注了 ${s.plantDays} 天` : `Your plant · ${s.plantDays} focus day${s.plantDays === 1 ? '' : 's'} together`}<br /><small>{next ? (ZH ? `再专注 ${next - s.plantDays} 天，它会再长大一点` : `${next - s.plantDays} more day${next - s.plantDays > 1 ? 's' : ''} and it grows again`) : t('In full bloom. Thank you for looking after it.', '开花啦。谢谢你一直照顾它。')}</small></span>
           </div>); })()}
+        {/* your pet: tap it for its card (affection and today's care) */}
+        {mode === 'desk' && <button className="pet-hot" style={{ ...pct(496, 750), width: `${(70 / W) * 100}%`, height: `${(86 / H) * 100}%` }}
+          onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); setPetOpen(true); }} aria-label={t('Your pet', '你的宠物')} />}
+        {hearts > 0 && <span key={hearts} className="pet-hearts" style={pct(496, 662)}><i>❤️</i><i>❤️</i><i>❤️</i></span>}
         {/* your computer: click it to use it */}
         {mode === 'desk' && <button className="pc-hot" style={{ ...pct(585, 288), width: `${(110 / W) * 100}%`, height: `${(98 / H) * 100}%` }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Tasklet', '任务夹')}</span>{(() => { const c = s.chat.filter((m) => m.from !== 'me' && m.id > s.chatSeen).length, n = s.notes.length + c; return n > 0 && <i className="pc-mailflag"><b>{c ? '💬' : '✉'}</b>{n}</i>; })()}</button>}
@@ -239,6 +253,8 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
           <span className="item-ghost" style={{ ...pct(held.px + held.ox - bw / 2, held.py + held.oy - bh), width: `${bw * k}%`, height: `${(bh / H) * 100}%` }}>
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
+      {petOpen && mode === 'desk' && <div className="pet-shade" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPetOpen(false)}>
+        <PetCard s={s} up={up} tap={tap} close={() => setPetOpen(false)} heart={() => { play('heart_pop', 0.4); setHearts((n) => n + 1); }} /></div>}
       {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} pool={s.desk} close={() => setTuning(null)}
         put={(id, sl) => { const pl = { ...place }; for (const [k, v] of Object.entries(pl)) if (v === sl) pl[k] = null; pl[id] = sl; up({ place: pl }); setTuning({ id, sl }); }}
         refit={() => { const pl = { ...place }; if (pl[tuning.id] && !fits(tuning.id, pl[tuning.id]!)) { pl[tuning.id] = null; pl[tuning.id] = freeSlot(tuning.id, pl); up({ place: pl }); } }} />}
@@ -439,7 +455,7 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
 }
 
 // ---------------- testing: where each thing may go, and its size / facing / position in one spot, one side or everywhere
-const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌子上层')], ['shelf', t('Wall shelf', '墙架')], ['wall', t('Wall', '墙上')]] as const;
+const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌子上层')], ['shelf', t('Wall shelf', '墙架')], ['wall', t('Wall', '墙上')], ['pet', t('By the pet', '宠物旁边')]] as const;
 const KIND_NAME: Record<string, string> = Object.fromEntries(KINDS);
 const sideName = (sl: string) => (groupOf(sl).endsWith('-l') ? t('left ', '左边') : t('right ', '右边'));
 /** "Left desk 2", "右边墙架 1" */

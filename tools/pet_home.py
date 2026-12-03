@@ -282,8 +282,10 @@ LABELS = ['站着', '眨眼', '移动①', '移动②', '移动③', '移动④'
 # (eyes, mouth) are left alone, so a hat never covers an eye.
 # a head thing (hat OR bow) and the scarf can be worn together, so every mix gets its own sheets; the file suffix lists
 # them head-thing first: bunny_home_pet_bow_tiny_scarf.png
-WEAR = ['pet_hat', 'pet_bow', 'tiny_scarf']
-SETS = [('tiny_scarf',), ('pet_hat',), ('pet_bow',), ('pet_hat', 'tiny_scarf'), ('pet_bow', 'tiny_scarf')]
+# flower_crown and little_crown are unlocked by the pet's affection (tiers 3 and 5), not found in packs
+HEADS = ['pet_hat', 'pet_bow', 'flower_crown', 'little_crown']
+WEAR = HEADS + ['tiny_scarf']
+SETS = [('tiny_scarf',)] + [(h,) for h in HEADS] + [(h, 'tiny_scarf') for h in HEADS]
 HAT = dict(B=hx('#8cc0ec'), D=hx('#5b7d9a'), T=hx('#e8eef5'))
 SCARF = dict(B=hx('#ec6f84'), D=hx('#c15b6c'), F=hx('#f5d08a'))
 BOW = dict(B=hx('#ff5d8f'), D=hx('#c2185b'), H=hx('#ffc6da'))   # a strong pink so it shows on every coat
@@ -310,8 +312,26 @@ def bow_px(bx, by):
   p[(bx - 1, by)] = BOW['D']; p[(bx + 1, by)] = BOW['D']; p[(bx, by)] = BOW['D']; p[(bx, by - 1)] = BOW['D']
   p[(bx - 1, by + 2)] = BOW['D']; p[(bx + 1, by + 2)] = BOW['D']
   return p
+FLOWER = [hx('#ff8fb1'), hx('#ffd54a'), hx('#ffffff'), hx('#c58cff')]
+def flower_px(cx, y, wide=3):
+  # a ring of little flowers along the top of the head, a leaf between each
+  p = {}
+  for i, x in enumerate(range(cx - wide, cx + wide + 1)):
+    if i % 2 == 0: p[(x, y)] = FLOWER[(i // 2) % 4]; p[(x, y - 1)] = FLOWER[(i // 2) % 4]
+    else: p[(x, y)] = hx('#5fae5a')
+  return p
+GOLD = dict(B=hx('#ffcf3f'), D=hx('#c98a12'), R=hx('#e5394f'))
+def crown_px(cx, y, wide=2):
+  # a small gold crown: a band, three points and a red stone in the middle
+  p = {}
+  for x in range(cx - wide, cx + wide + 1): p[(x, y)] = GOLD['D']; p[(x, y - 1)] = GOLD['B']
+  for x in (cx - wide, cx, cx + wide): p[(x, y - 2)] = GOLD['B']
+  p[(cx, y - 1)] = GOLD['R']
+  return p
 def wear_px(wear, anc):
   if wear == 'pet_hat': return hat_px(*anc['hat'])
+  if wear == 'flower_crown': cx, y = anc['hat']; return flower_px(cx, y)
+  if wear == 'little_crown': cx, y = anc['hat']; return crown_px(cx, y)
   if wear == 'tiny_scarf': x0, x1, y = anc['neck']; return scarf_px(x0, x1, y, x0)
   return bow_px(*anc['bow'])
 
@@ -329,6 +349,8 @@ def cel(pet, pose, k, wears=()):
 def front_px(wear):
   if wear == 'pet_hat': h = hat_px(7, 5, 3); return h | {(x + 1, y): c for (x, y), c in h.items()}   # one pixel wider, centred on the 16-wide head
   if wear == 'tiny_scarf': px = scarf_px(2, 13, 12, 11); px.update({(10, y): c for (x, y), c in px.items() if x == 11 and y > 13}); return px
+  if wear == 'flower_crown': return flower_px(7, 5, 4) | {(x + 1, y): c for (x, y), c in flower_px(7, 5, 4).items() if x == 11}
+  if wear == 'little_crown': return crown_px(7, 5, 3) | {(x + 1, y): c for (x, y), c in crown_px(7, 5, 3).items() if x >= 7}
   return bow_px(11, 4)
 def front(pet, wears):
   im = Image.open(OUT + pet + '.png').convert('RGBA'); base = im.copy()
