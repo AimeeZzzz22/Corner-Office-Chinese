@@ -6,6 +6,7 @@ import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
 import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot } from './deskSlots';
+import { allTunes, onTune, ownTune, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
@@ -47,9 +48,11 @@ function usePics(pet: string): Pics {
 function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[] } = {}) {
   x.clearRect(0, 0, W, H);
   if (pics.back.complete) x.drawImage(pics.back, 0, 0);
-  const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => ({ it: item(id), at: slot(sl!).at, lean: slot(sl!).lean ?? 0 })).sort((a, b) => a.at[1] - b.at[1]);
-  for (const { it, at, lean } of on) {
-    const [bx, by, bw, bh] = it.box;
+  const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0 }; }).sort((a, b) => a.at[1] - b.at[1]);
+  for (const { it, at, lean, tu } of on) {
+    const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
+    // turned the other way: mirror it about its own middle
+    if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
     x.globalAlpha = opts.lifted === it.id ? 0.3 : 1;
     if (it.src) {   // from a blind pack or the shop; a picture on the wall slants with the wall (2:1, like the shelves)
       if (!pics.atlas.complete) continue;
@@ -65,10 +68,12 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
         x.fillStyle = '#4a3a30'; x.fillRect(at[0] - 3, nailY - 3, 6, 6); x.fillStyle = '#c9b8a0'; x.fillRect(at[0] - 2, nailY - 2, 2, 2);
       }
       else x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], at[0] - bw / 2, at[1] - bh, bw, bh);
+      if (tu.flip) x.restore();
       continue;
     }
-    const im = pics.items[it.id]; if (!im?.complete) continue;
-    x.drawImage(im, bx, by, bw, bh, at[0] - bw / 2, at[1] - bh, bw, bh);
+    const im = pics.items[it.id]; if (!im?.complete) { if (tu.flip) x.restore(); continue; }
+    x.drawImage(im, bx, by, it.box[2], it.box[3], at[0] - bw / 2, at[1] - bh, bw, bh);
+    if (tu.flip) x.restore();
   }
   x.globalAlpha = 1;
   // today's treats sit in free spots on the desk (at most two are shown)
@@ -115,6 +120,8 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   const [placing, setPlacing] = useState<{ id: string; from: string | null } | null>(null);   // "Move": choose a spot by clicking
   const [menuFor, setMenuFor] = useState<string | null>(null);   // the little menu over a clicked item
   const [drawer, setDrawer] = useState(false);
+  const [tuning, setTuning] = useState<{ id: string; sl: string } | null>(null);   // the size/facing adjuster is open for this thing in this spot
+  const [, retune] = useState(0); useEffect(() => onTune(() => retune((n) => n + 1)), []);
   // first day, once every gift is open: a short hands-on tutorial. 0 click an item, 1 move it or bag it, 2 drag one,
   // 3 the backpack, 4 done
   const [tut, setTut] = useState(0);
@@ -141,8 +148,8 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
 
   // pick up an item on the desk (or from the storage drawer) and drag it to an open spot
   const hitItem = (dx: number, dy: number) => {
-    const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => ({ id, at: slot(sl!).at })).sort((a, b) => b.at[1] - a.at[1]);
-    return on.find(({ id, at }) => { const [, , bw, bh] = item(id).box; return dx > at[0] - bw / 2 - 6 && dx < at[0] + bw / 2 + 6 && dy > at[1] - bh - 6 && dy < at[1] + 4; });
+    const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => ({ id, sl: sl!, at: slot(sl!).at })).sort((a, b) => b.at[1] - a.at[1]);
+    return on.find(({ id, at, sl }) => { const tu = tuneOf(id, sl), bw = item(id).box[2] * tu.k, bh = item(id).box[3] * tu.k, cx = at[0] + tu.dx, cy = at[1] + tu.dy; return dx > cx - bw / 2 - 6 && dx < cx + bw / 2 + 6 && dy > cy - bh - 6 && dy < cy + 4; });
   };
   const down = (e: React.PointerEvent) => {
     if (!live || open) return;
@@ -213,6 +220,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
             <b>{item(menuFor).name}</b>
             <button className="opt" onClick={() => { tap(); setPlacing({ id: menuFor, from: place[menuFor] }); setMenuFor(null); }}><b>{t('Move', '移动')}</b><span>{t('Pick a new spot (or just drag it)', '选一个新位置（或者直接拖）')}</span></button>
             <button className="opt" onClick={() => { putAt(menuFor, null); setMenuFor(null); step(1); }}><b>{t('Put in backpack', '放进背包')}</b><span>{t('Take it off the desk for now', '先从桌上拿下来')}</span></button>
+            {mode === 'desk' && <button className="opt" onClick={() => { tap(); setTuning({ id: menuFor, sl: place[menuFor]! }); setMenuFor(null); }}><b>{t('Adjust (test)', '调节（测试）')}</b><span>{t('Size, which way it faces, a nudge', '大小、朝向、微调位置')}</span></button>}
           </div>); })()}
         {mode === 'gifts' && all && (tut === 0 || tut === 2) && !held && !menuFor && !placing && Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => {
           const at = slot(sl!).at, [, , bw, bh] = item(id).box; return <span key={id} className="tut-ring" style={{ ...pct(at[0], at[1] - bh / 2), width: `${((bw + 30) / W) * 100}%`, height: `${((bh + 30) / H) * 100}%` }} />; })}
@@ -220,6 +228,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
           <span className="item-ghost" style={{ ...pct(held.px + held.ox - bw / 2, held.py + held.oy - bh), width: `${bw * k}%`, height: `${(bh / H) * 100}%` }}>
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
+      {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} close={() => setTuning(null)} />}
 
       {live && s.desk.length > 0 && (
         <div className={`desk-storage card${mode === 'gifts' && all && tut === 3 ? ' tut-glow' : ''}${drawer ? ' open' : ''}${held?.dragging && held.from ? ' drop' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
@@ -405,6 +414,38 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
           </div>)}
       </div>
       {stage === 'tied' && <button className="linkish gift-later" onClick={() => { tap(); close(); }}>{t('Not yet', '先不拆')}</button>}
+    </div>
+  );
+}
+
+// ---------------- testing: adjust a thing's size, facing and position, in one spot or every spot ----------------
+const SLOT_NAMES: Record<string, string> = { desk: t('desk', '桌面'), shelf: t('shelf', '墙架'), wall: t('wall', '墙上') };
+function TunePanel({ id, sl, close }: { id: string; sl: string; close: () => void }) {
+  const [scope, setScope] = useState<'here' | 'all'>(ownTune(id, sl) || !ownTune(id, '*') ? 'here' : 'all');
+  const [copied, setCopied] = useState(false);
+  const target = scope === 'here' ? sl : '*';
+  const cur = tuneOf(id, sl);
+  const set = (p: { k?: number; flip?: boolean; dx?: number; dy?: number }) => setTune(id, target, p);
+  const nudge = (dx: number, dy: number) => set({ dx: cur.dx + dx, dy: cur.dy + dy });
+  const copy = () => { const txt = JSON.stringify(allTunes(), null, 1); void navigator.clipboard?.writeText(txt).then(() => setCopied(true), () => setCopied(false)); };
+  const spot = slot(sl), n = SLOTS.filter((x) => x.kind === spot.kind).indexOf(spot) + 1;
+  return (
+    <div className="tune-panel card" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="tune-head"><b>{item(id).name || id}</b><span>{SLOT_NAMES[spot.kind]} {n}</span><button className="linkish" onClick={close}>✕</button></div>
+      <div className="tune-scope">
+        <button className={scope === 'here' ? 'on' : ''} onClick={() => setScope('here')}>{t('Only this spot', '只调这个位置')}</button>
+        <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>{t('Every spot', '所有位置都用')}</button>
+      </div>
+      <label className="tune-row">{t('Size', '大小')}<input type="range" min={0.4} max={2.5} step={0.05} value={cur.k} onChange={(e) => set({ k: +e.target.value })} /><code>×{cur.k.toFixed(2)}</code></label>
+      <div className="tune-row">{t('Facing', '朝向')}<button className="btn ghost small" onClick={() => set({ flip: !cur.flip })}>⇋ {cur.flip ? t('Mirrored', '已翻转') : t('As drawn', '原方向')}</button></div>
+      <div className="tune-row">{t('Nudge', '微调')}
+        <span className="tune-pad"><button onClick={() => nudge(0, -2)}>↑</button><button onClick={() => nudge(-2, 0)}>←</button><button onClick={() => nudge(2, 0)}>→</button><button onClick={() => nudge(0, 2)}>↓</button></span>
+        <code>{cur.dx}, {cur.dy}</code></div>
+      <div className="tune-foot">
+        <button className="btn ghost small" onClick={() => setTune(id, target, null)}>{t('Reset', '重置')}</button>
+        <button className="btn small" onClick={copy}>{copied ? t('Copied!', '已复制！') : t('Copy all adjustments', '复制全部调节')}</button>
+      </div>
+      <small>{t('Saved in this browser as you go. Copy all and send it to me to make it permanent.', '调节会自动存在这个浏览器里。点「复制全部调节」发给我，就能写进游戏里。')}</small>
     </div>
   );
 }
