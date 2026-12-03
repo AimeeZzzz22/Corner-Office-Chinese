@@ -28,7 +28,8 @@ export interface Save {
   tipsSeen: string[];   // the one-time tips already shown (Guide.tsx TIPS)
   guide: number;   // the first-day guide: the step it's on, or -1 when it's done or skipped (see Guide.tsx)
   order: Order | null; result: Result | null; phase: Phase;
-  fast: boolean; sound: boolean;              // fast: demo speed, 1 minute = 1 second
+  fast: boolean; sound: boolean; music: boolean; musicVol: number;   // background music on/off and its volume (0-1)
+               // fast: demo speed, 1 minute = 1 second
   labelsBy: Partial<Record<CompanyId, string[]>>;   // walk labels edited in the demo, per office; missing = the map's own labels
   look: Look; pet: string; badgeNo: string;
   birthday: { m: number; d: number } | null;   // d = 0 while the day isn't picked yet
@@ -70,7 +71,7 @@ export function newTray(company: CompanyId): Slip[] {
 }
 export const fresh = (): Save => {
   const company: CompanyId = Math.random() < 0.5 ? 'stitchlight' : 'moonpuff';      // the offer letter comes from a random company
-  return { v: 1, name: '', coins: 0, xp: 0, company, hearts: zero(), ordersDone: zero(), tray: newTray(company), picked: null, order: null, result: null, phase: 'offer', fast: false, sound: true, labelsBy: {},
+  return { v: 1, name: '', coins: 0, xp: 0, company, hearts: zero(), ordersDone: zero(), tray: newTray(company), picked: null, order: null, result: null, phase: 'offer', fast: false, sound: true, music: true, musicVol: 0.6, labelsBy: {},
     look: { ...DEFAULT_LOOK }, pet: 'orange_cat', birthday: null, badgeNo: `${String(Math.floor(Math.random() * 9000) + 1000)}`, vibe: null, vibeDraws: 0,
     quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true] };
 };
@@ -111,6 +112,7 @@ export function load(): Save {
       if (s.meal === undefined) { out.meal = null; out.snack = null; out.sleep = null; }
       if (s.rested === undefined) out.rested = '';
       if (!Array.isArray(s.lamps)) out.lamps = [true, true, true, true];
+      if (s.music === undefined) { out.music = s.quiz?.sound !== 'silent' && s.quiz?.sound !== 'chime'; out.musicVol = 0.6; }
       out.look = fixLook(out.look); out.history = out.history ?? [];
       return out;
     }

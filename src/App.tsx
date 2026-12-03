@@ -1,3 +1,4 @@
+import { setMusic } from './bgm';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Office from './Office';
 import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, SHOWER_POSE, TEST_ANYTIME, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
@@ -202,6 +203,8 @@ export default function App() {
   const onLabels = useCallback((rows: string[], d: string[]) => { setCopied(false); setS((o) => ({ ...o, labelsBy: { ...o.labelsBy, [o.company]: rows.join() === d.join() ? undefined : rows } })); }, []);
   const setLabels = (rows: string[] | undefined) => setS((o) => ({ ...o, labelsBy: { ...o.labelsBy, [o.company]: rows } }));
   useEffect(() => { store(s); setSound(s.sound, s.quiz.sound === 'chime'); }, [s]);
+  // background music: the home loop at home (and on the way home), the office loop everywhere else, none on the first screen
+  useEffect(() => { setMusic(s.phase === 'offer' ? null : s.phase === 'house' || s.phase === 'home' ? 'home' : 'office', s.music, s.musicVol); }, [s.phase, s.music, s.musicVol]);
   // the player's own look, built from character parts in the browser
   const [parts, setParts] = useState<Parts | null>(null);
   useEffect(() => { loadParts().then(setParts).catch(() => setParts(null)); }, []);
@@ -347,6 +350,8 @@ export default function App() {
         <div className="card settings">
           <label><input type="checkbox" checked={s.fast} disabled={s.phase === 'work'} onChange={(e) => up({ fast: e.target.checked })} /> {t('Fast demo time (1 minute = 1 second)', '快速演示时间（1 分钟 = 1 秒）')}</label>
           <label><input type="checkbox" checked={s.sound} onChange={(e) => up({ sound: e.target.checked })} /> {t('Sound', '声音')}</label>
+          <label className="music-row"><input type="checkbox" checked={s.music} onChange={(e) => up({ music: e.target.checked })} /> {t('Music', '背景音乐')}
+            <input type="range" min={0} max={1} step={0.05} value={s.musicVol} disabled={!s.music} onChange={(e) => up({ musicVol: +e.target.value })} aria-label={t('Music volume', '音乐音量')} /></label>
           {(s.phase === 'free' || s.phase === 'desk') && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ guide: 0, tipsSeen: [] }); }}>{t('Replay the first-day guide', '重看新手引导')}</button>}
           <div className="set-h">{t('Test tools', '测试工具')}</div>
           {s.phase === 'free' && <button className="btn ghost" onClick={() => { tap(); setEditing(true); setSettings(false); setMenu(null); }}>{t('Edit walk labels', '编辑行走标记')}</button>}
@@ -378,7 +383,7 @@ export default function App() {
       {s.phase === 'badge' && <Badge s={s} sheet={sheet} retake={() => up({ phase: 'booth' })} next={() => up({ phase: 'vibe' })} />}
       {s.phase === 'vibe' && <Vibe s={s} sheet={sheet} up={up} next={() => up({ phase: 'quiz' })} />}
       {s.phase === 'quiz' && <Quiz s={s} up={up} finish={() => {
-        up({ phase: 'gifts', firstOrder: true, sound: s.quiz.sound !== 'silent' });
+        up({ phase: 'gifts', firstOrder: true, sound: s.quiz.sound !== 'silent', music: s.quiz.sound === 'soft' || s.quiz.sound === null });
       }} />}
 
       {shop && <Shop s={s} up={up} tab={shop} close={() => setShop(null)} />}
