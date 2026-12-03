@@ -9,7 +9,7 @@ import DeskView, { PLANT, WorkScene } from './Desk';
 import { DEFAULT_LOOK, Parts, bathSheet, compose, loadParts } from './look';
 import { TOUR } from './obdata';
 import Computer from './Tasklet';
-import Shop, { BOX_DAY_MAX, BOX_MINS, PITY, addMinutes, featured, piggyToday } from './BlindBox';
+import Shop, { BOX_DAY_MAX, BOX_MINS, PITY, addMinutes, featured, loadItems, piggyToday } from './BlindBox';
 import VibeGallery from './VibeGallery';
 import { ZH, t, t as tr } from './lang';
 import { AvatarStack, MailLetter, PullSummary, thisWeek, weekKey, weekStart } from './ui';
@@ -19,7 +19,7 @@ import type { Note } from './state';
 import { Bakery, Fridge } from './Bakery';
 import { FORTUNES, FRIDGE, fridgeToday, treat, treatsToday } from './treats';
 import { Unwrap } from './Desk';
-import { freeSlot } from './deskSlots';
+import { SLOTS, STARTER, bbId, deskable, freeSlot, item as deskItem } from './deskSlots';
 import type { Tile } from './Office';
 import { Coach, GCtx, STEPS, TIPS, gEmit } from './Guide';
 import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, ruled, unreadChat, weekReview, QUICK_LATE, bossLine } from './work';
@@ -203,6 +203,23 @@ export default function App() {
   const onLabels = useCallback((rows: string[], d: string[]) => { setCopied(false); setS((o) => ({ ...o, labelsBy: { ...o.labelsBy, [o.company]: rows.join() === d.join() ? undefined : rows } })); }, []);
   const setLabels = (rows: string[] | undefined) => setS((o) => ({ ...o, labelsBy: { ...o.labelsBy, [o.company]: rows } }));
   useEffect(() => { store(s); setSound(s.sound, s.quiz.sound === 'chime'); }, [s]);
+  // testing the desk: own one of every thing that can go on a desk (the first-day gifts and every blind-pack and shop
+  // thing), then either keep them all in the backpack or scatter a random one into every spot, and open the desk view
+  const deskTest = (how: 'pack' | 'fill') => {
+    loadItems().then((d: { items: { id: string }[] }) => {
+      const ids = d.items.map((i) => i.id).filter(deskable);
+      setS((o) => {
+        const pack = { ...o.pack }; for (const id of ids) pack[id] = Math.max(1, pack[id] ?? 0);
+        const desk = [...new Set([...o.desk, ...STARTER.map((i) => i.id), ...ids.map(bbId)])];
+        const place: Record<string, string | null> = {}; for (const id of desk) place[id] = null;
+        if (how === 'fill') {
+          const left = [...desk].sort(() => Math.random() - 0.5);
+          for (const sl of SLOTS) { const k = left.findIndex((id) => deskItem(id).fits.includes(sl.kind)); if (k >= 0) { place[left[k]] = sl.id; left.splice(k, 1); } }
+        }
+        return { ...o, pack, desk, place, phase: 'desk' };
+      });
+    }).catch(() => {});
+  };
   // background music: the home loop at home (and on the way home), the office loop everywhere else, none on the first screen
   useEffect(() => { setMusic(s.phase === 'offer' ? null : s.phase === 'house' || s.phase === 'home' ? 'home' : 'office', s.music, s.musicVol); }, [s.phase, s.music, s.musicVol]);
   // the player's own look, built from character parts in the browser
@@ -358,6 +375,8 @@ export default function App() {
           {s.phase === 'free' && (() => { const other: CompanyId = s.company === 'stitchlight' ? 'moonpuff' : 'stitchlight'; return (
             <button className="btn ghost" onClick={() => { tap(); setMenu(null); setSettings(false); up({ company: other, tray: newTray(other), picked: null }); }}>{t('Switch to ', '切换到')}{COMPANIES[other].name}</button>); })()}
           <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); setShop('blind'); }}>{t('Blind pack test page', '盲包测试页')}</button>
+          <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); deskTest('pack'); }}>{t('Every desk thing into the backpack (test)', '所有桌面物品放进背包（测试）')}</button>
+          <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); deskTest('fill'); }}>{t('Fill the desk at random (test)', '随机摆满桌面（测试）')}</button>
           {!ZH && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setVibes(true); }}>{t('Work vibe gallery', '工作风格总览')}</button>}
           <button className="btn ghost" onClick={() => { tap(); setSettings(false); setWeek({ start: weekStart().getTime(), sample: true }); }}>{t('See a sample week (test)', '看一个示例周（测试）')}</button>
           <button className="btn ghost" onClick={() => { tap(); setSettings(false); up({ started: Math.min(s.started, Date.now() - WEEK_MS - 1000), recapWeek: '' }); setTimeout(() => recap(true), 50); }}>{t('Jump a week ahead (test)', '快进一周（测试）')}</button>
