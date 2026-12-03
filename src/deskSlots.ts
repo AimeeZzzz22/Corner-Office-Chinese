@@ -1,11 +1,12 @@
 import { t } from './lang';
+import { fitsOverride } from './deskTune';
 // ---------------- where things can go on the player's desk ----------------
 // All numbers are in the desk picture's own pixels (1280 x 832, public/assets/ob/starter/back.png).
 // A slot's [x, y] is where the bottom-middle of an item stands. Each slot has a kind: what sort of place it is.
 // Each item lists the kinds of slot it may go in, so a mug can be kept off the wall shelves, say.
 // To add a slot or let an item go somewhere new, edit the lists below.
 
-export type SlotKind = 'desk' | 'shelf' | 'wall';
+export type SlotKind = 'desk' | 'upper' | 'shelf' | 'wall';   // upper: the top of the desk's raised back
 
 export interface Slot { id: string; kind: SlotKind; at: [number, number]; lean?: -1 | 1 }   // lean: which wall a hanging picture is on (it slants with the wall)
 export const SLOTS: Slot[] = [
@@ -16,6 +17,13 @@ export const SLOTS: Slot[] = [
   { id: 'desk-r1', kind: 'desk', at: [772, 460] },
   { id: 'desk-r2', kind: 'desk', at: [832, 498] },
   { id: 'desk-r3', kind: 'desk', at: [904, 528] },
+  // the top of the desk's raised back (the hutch along both walls), three spots on each side
+  { id: 'upper-l1', kind: 'upper', at: [300, 440] },
+  { id: 'upper-l2', kind: 'upper', at: [400, 390] },
+  { id: 'upper-l3', kind: 'upper', at: [500, 340] },
+  { id: 'upper-r1', kind: 'upper', at: [780, 340] },
+  { id: 'upper-r2', kind: 'upper', at: [880, 390] },
+  { id: 'upper-r3', kind: 'upper', at: [980, 440] },
   // the four wall shelves, two spots each
   { id: 'shelf-lt1', kind: 'shelf', at: [288, 268] },
   { id: 'shelf-lt2', kind: 'shelf', at: [384, 220] },
@@ -56,7 +64,13 @@ export const STARTER = ITEMS.filter((i) => i.starter !== false);
 // ---- things from blind packs and the shop: everything that fits on a desk goes into the backpack ("bb:" + item id)
 // Furniture, rugs, wallpaper and garlands don't fit on a desk, so blind packs no longer hold them.
 const DESK_CATS = ['small', 'wide', 'lamp', 'riser', 'fav', 'pet', 'wall_frame', 'wall_board', 'trailing'];
-const NOT_DESK = new Set(['pet:pet_bed', 'pet:food_bowl']);
+// things the pet wears: they live in the backpack and go on the pet, not on the desk
+export const WEARABLE = ['pet:tiny_scarf', 'pet:pet_hat', 'pet:pet_bow'];
+export const wearKey = (id: string) => id.split(':')[1];   // 'pet:tiny_scarf' -> 'tiny_scarf' (sheet suffix)
+export const WEAR_NAMES: Record<string, string> = { 'pet:tiny_scarf': t('Tiny scarf', '迷你围巾'), 'pet:pet_hat': t('Pet hat', '宠物小帽'), 'pet:pet_bow': t('Pet bow', '宠物蝴蝶结') };
+/** the pet's picture name with what it's wearing: 'bunny' or 'bunny_pet_hat' (ob/pets/<this>.png, <this>_home.png is bunny_home_pet_hat) */
+export const petSprite = (pet: string, wear: string | null) => (wear ? `${pet}_${wearKey(wear)}` : pet);
+const NOT_DESK = new Set(['pet:pet_bed', 'pet:food_bowl', ...WEARABLE]);
 export const deskable = (id: string) => DESK_CATS.includes(id.split(':')[0]) && !NOT_DESK.has(id);
 export const bbId = (id: string) => `bb:${id}`;
 const BLIND = new Map<string, DeskItem>();
@@ -67,7 +81,12 @@ export function registerBlind(list: { id: string; name: string; x: number; y: nu
   for (const i of list) if (deskable(i.id)) { const k = SIZE[i.id] ?? 2; BLIND.set(bbId(i.id), { id: bbId(i.id), name: i.name, line: '', box: [0, 0, Math.round(i.w * k), Math.round(i.h * k)], src: [i.x, i.y, i.w, i.h], sk: k,
     fits: /^wall_/.test(i.id) ? ['wall'] : /^trailing/.test(i.id) ? ['shelf'] : ['desk', 'shelf'], home: '', starter: false }); }
 }
-export const item = (id: string): DeskItem => ITEMS.find((i) => i.id === id) ?? BLIND.get(id) ?? { id, name: '', line: '', box: [0, 0, 48, 48], fits: ['desk', 'shelf'], home: '', starter: false };
+const baseItem0 = (id: string): DeskItem => ITEMS.find((i) => i.id === id) ?? BLIND.get(id) ?? { id, name: '', line: '', box: [0, 0, 48, 48], fits: ['desk', 'shelf'], home: '', starter: false };
+// anything that can stand on the desk can also stand on the desk's top shelf (the raised back), unless the tuner says otherwise
+const baseItem = (id: string): DeskItem => { const b = baseItem0(id); return b.fits.includes('desk') && !b.fits.includes('upper') ? { ...b, fits: [...b.fits, 'upper'] } : b; };
+// where a thing may go can be changed in the desk tuner (deskTune.ts)
+export const item = (id: string): DeskItem => { const b = baseItem(id), f = fitsOverride(id); return f ? { ...b, fits: f as SlotKind[] } : b; };
+export const defaultFits = (id: string) => baseItem(id).fits;
 export const slot = (id: string) => SLOTS.find((s) => s.id === id)!;
 export const fits = (itemId: string, slotId: string) => item(itemId).fits.includes(slot(slotId).kind);
 // a free slot for an item: its home if that's free, otherwise the first free slot it fits in

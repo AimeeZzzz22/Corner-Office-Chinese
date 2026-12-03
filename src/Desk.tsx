@@ -5,8 +5,8 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot } from './deskSlots';
-import { allTunes, onTune, ownTune, setTune, tuneOf } from './deskTune';
+import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite } from './deskSlots';
+import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
@@ -48,8 +48,8 @@ function usePics(pet: string): Pics {
 function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[] } = {}) {
   x.clearRect(0, 0, W, H);
   if (pics.back.complete) x.drawImage(pics.back, 0, 0);
-  const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0 }; }).sort((a, b) => a.at[1] - b.at[1]);
-  for (const { it, at, lean, tu } of on) {
+  const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
+  for (const { it, at, lean, tu, right } of on) {
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
     // turned the other way: mirror it about its own middle
     if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
@@ -59,13 +59,20 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
       if (lean) {
         // hung on the wall: the picture keeps its own look (upright), on a string from a little nail; the string is
         // tied to the frame itself (found from the picture's own pixels), tipped a touch towards the wall's slope
-        const top = at[1] - bh, hp = hangPoints(pics.atlas, it.src), k = bw / it.src[2], a = lean * 0.04;
+        const top = at[1] - bh, hp = hangPoints(pics.atlas, it.src), k = bw / it.src[2], a = 0;   // hangs straight (it used to tip a little with the wall, which looked crooked)
         const y0 = top + hp.top * k, nailY = y0 - 16, ax = at[0] - bw / 2 + hp.l * k, bx2 = at[0] - bw / 2 + hp.r * k, ay = top + hp.row * k;
         x.save(); x.translate(at[0], top); x.rotate(a); x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], -bw / 2, 0, bw, bh); x.restore();
         const rot = (px: number, py: number): [number, number] => { const dx = px - at[0], dy = py - top; return [at[0] + dx * Math.cos(a) - dy * Math.sin(a), top + dx * Math.sin(a) + dy * Math.cos(a)]; };
         const [l1, l2] = rot(ax + 2, ay), [r1, r2] = rot(bx2 - 2, ay);
         x.strokeStyle = '#5a4434'; x.lineWidth = 2; x.beginPath(); x.moveTo(l1, l2); x.lineTo(at[0], nailY); x.lineTo(r1, r2); x.stroke();
         x.fillStyle = '#4a3a30'; x.fillRect(at[0] - 3, nailY - 3, 6, 6); x.fillStyle = '#c9b8a0'; x.fillRect(at[0] - 2, nailY - 2, 2, 2);
+      }
+      else if (tu.flat) {
+        // lying flat on the desk: the picture laid onto the desk top, which runs along the left or right wall (2:1 slopes).
+        // Its width goes along the wall and its height across it, centred on the spot. (Mirroring swaps the slope too.)
+        const r = right !== tu.flip;
+        x.save(); x.translate(at[0], at[1] - bh / 4); x.transform(r ? 0.9 : 0.9, r ? 0.45 : -0.45, r ? -0.9 : 0.9, 0.45, 0, 0);
+        x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], -bw / 2, -bh / 2, bw, bh); x.restore();
       }
       else x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], at[0] - bw / 2, at[1] - bh, bw, bh);
       if (tu.flip) x.restore();
@@ -114,7 +121,8 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   s: Save; sheet: HTMLCanvasElement | null; up: (p: Partial<Save>) => void; mode: 'gifts' | 'desk' | 'still'; openPc?: () => void; leave?: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null);
-  const pics = usePics(s.pet);
+  const pics = usePics(petSprite(s.pet, s.petWear));
+  const wears = WEARABLE.filter((w) => (s.pack[w] ?? 0) > 0);   // pet accessories you've got (from blind packs)
   const [open, setOpen] = useState<string | null>(null);         // the gift being unwrapped
   const [held, setHeld] = useState<Held | null>(null);            // an item picked up (being dragged)
   const [placing, setPlacing] = useState<{ id: string; from: string | null } | null>(null);   // "Move": choose a spot by clicking
@@ -149,7 +157,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   // pick up an item on the desk (or from the storage drawer) and drag it to an open spot
   const hitItem = (dx: number, dy: number) => {
     const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => ({ id, sl: sl!, at: slot(sl!).at })).sort((a, b) => b.at[1] - a.at[1]);
-    return on.find(({ id, at, sl }) => { const tu = tuneOf(id, sl), bw = item(id).box[2] * tu.k, bh = item(id).box[3] * tu.k, cx = at[0] + tu.dx, cy = at[1] + tu.dy; return dx > cx - bw / 2 - 6 && dx < cx + bw / 2 + 6 && dy > cy - bh - 6 && dy < cy + 4; });
+    return on.find(({ id, at, sl }) => { const tu = tuneOf(id, sl), bw = item(id).box[2] * tu.k, bh = item(id).box[3] * tu.k, cx = at[0] + tu.dx, cy = at[1] + tu.dy + (tu.flat ? bh / 2 : 0); return dx > cx - bw / 2 - 6 && dx < cx + bw / 2 + 6 && dy > cy - bh - 6 && dy < cy + 4; });
   };
   const down = (e: React.PointerEvent) => {
     if (!live || open) return;
@@ -228,7 +236,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
           <span className="item-ghost" style={{ ...pct(held.px + held.ox - bw / 2, held.py + held.oy - bh), width: `${bw * k}%`, height: `${(bh / H) * 100}%` }}>
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
-      {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} close={() => setTuning(null)} />}
+      {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} close={() => setTuning(null)} refit={() => { const pl = { ...place }; if (pl[tuning.id] && !fits(tuning.id, pl[tuning.id]!)) { pl[tuning.id] = null; pl[tuning.id] = freeSlot(tuning.id, pl); up({ place: pl }); } }} />}
 
       {live && s.desk.length > 0 && (
         <div className={`desk-storage card${mode === 'gifts' && all && tut === 3 ? ' tut-glow' : ''}${drawer ? ' open' : ''}${held?.dragging && held.from ? ' drop' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
@@ -237,6 +245,13 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
             <div className="drawer">
               {held?.dragging && held.from && <div className="sub">{t('Drop here to put it in your backpack', '放到这里就会收进背包')}</div>}
               {!held?.dragging && !stored.length && <div className="sub">{t('Your backpack is empty. Click a thing on your desk and choose Put in backpack.', '背包是空的。点一下桌上的东西，选“放进背包”。')}</div>}
+              {!held?.dragging && wears.length > 0 && <div className="pet-wear">
+                <div className="sub">{t('For your pet', '给宠物戴的')}</div>
+                {wears.map((w) => (
+                  <button key={w} className={`drawer-item${s.petWear === w ? ' on' : ''}`} onClick={() => { tap(); up({ petWear: s.petWear === w ? null : w }); }}>
+                    <span className="wear-pic" style={{ backgroundImage: `url(${A}ob/pets/${s.pet}_${wearKey(w)}.png)` }} />
+                    <span>{WEAR_NAMES[w]}</span><small>{s.petWear === w ? t('Wearing · take off', '戴着呢 · 摘下') : t('Put it on', '给宠物戴上')}</small></button>))}
+              </div>}
               {!held?.dragging && stored.map((id) => (
                 <button key={id} className="drawer-item" onPointerDown={(e) => fromDrawer(id, e)} title={ZH ? `${item(id).name}：拖到桌上，或者点一下再选位置` : `${item(id).name}: drag it onto your desk, or click it and pick a spot`}>
                   <ItemPic id={id} k={Math.min(52 / item(id).box[2], 52 / item(id).box[3])} /><span>{item(id).name}</span></button>))}
@@ -418,26 +433,43 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
   );
 }
 
-// ---------------- testing: adjust a thing's size, facing and position, in one spot or every spot ----------------
-const SLOT_NAMES: Record<string, string> = { desk: t('desk', '桌面'), shelf: t('shelf', '墙架'), wall: t('wall', '墙上') };
-function TunePanel({ id, sl, close }: { id: string; sl: string; close: () => void }) {
-  const [scope, setScope] = useState<'here' | 'all'>(ownTune(id, sl) || !ownTune(id, '*') ? 'here' : 'all');
+// ---------------- testing: where each thing may go, and its size / facing / position in one spot, one side or everywhere
+const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌子上层')], ['shelf', t('Wall shelf', '墙架')], ['wall', t('Wall', '墙上')]] as const;
+const KIND_NAME: Record<string, string> = Object.fromEntries(KINDS);
+const sideName = (sl: string) => (groupOf(sl).endsWith('-l') ? t('left ', '左边') : t('right ', '右边'));
+/** "Left desk 2", "右边墙架 1" */
+export const spotName = (sl: string) => { const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
+function TunePanel({ id, sl, close, refit }: { id: string; sl: string; close: () => void; refit: () => void }) {
+  const grp = groupOf(sl);
+  const [scope, setScope] = useState<'here' | 'side' | 'all'>(ownTune(id, sl) ? 'here' : ownTune(id, grp) ? 'side' : ownTune(id, '*') ? 'all' : 'side');
   const [copied, setCopied] = useState(false);
-  const target = scope === 'here' ? sl : '*';
-  const cur = tuneOf(id, sl);
-  const set = (p: { k?: number; flip?: boolean; dx?: number; dy?: number }) => setTune(id, target, p);
+  const target = scope === 'here' ? sl : scope === 'side' ? grp : '*';
+  const cur = tuneOf(id, sl), kinds = item(id).fits as string[];
+  const set = (p: { k?: number; flip?: boolean; dx?: number; dy?: number; flat?: boolean }) => setTune(id, target, p);
   const nudge = (dx: number, dy: number) => set({ dx: cur.dx + dx, dy: cur.dy + dy });
-  const copy = () => { const txt = JSON.stringify(allTunes(), null, 1); void navigator.clipboard?.writeText(txt).then(() => setCopied(true), () => setCopied(false)); };
-  const spot = slot(sl), n = SLOTS.filter((x) => x.kind === spot.kind).indexOf(spot) + 1;
+  const toggleKind = (k: string) => {
+    const next = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k];
+    if (!next.length) return;                         // it has to be allowed somewhere
+    const same = next.length === defaultFits(id).length && next.every((x) => (defaultFits(id) as string[]).includes(x));
+    setFits(id, same && !fitsOverride(id) ? null : next); refit();
+  };
+  const copy = () => { const txt = JSON.stringify({ tunes: allTunes(), fits: allFits() }, null, 1); void navigator.clipboard?.writeText(txt).then(() => setCopied(true), () => setCopied(false)); };
+  const kind = slot(sl).kind;
   return (
     <div className="tune-panel card" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="tune-head"><b>{item(id).name || id}</b><span>{SLOT_NAMES[spot.kind]} {n}</span><button className="linkish" onClick={close}>✕</button></div>
+      <div className="tune-head"><b>{item(id).name || id}</b><span>{spotName(sl)}</span><button className="linkish" onClick={close}>✕</button></div>
+      <div className="tune-sec">{t('Can go on', '能放在哪里')}</div>
+      <div className="tune-kinds">{KINDS.map(([k, name]) => (
+        <label key={k} className={kinds.includes(k) ? 'on' : ''}><input type="checkbox" checked={kinds.includes(k)} onChange={() => toggleKind(k)} />{name}</label>))}</div>
+      <div className="tune-sec">{t('Adjust for', '调节范围')}</div>
       <div className="tune-scope">
-        <button className={scope === 'here' ? 'on' : ''} onClick={() => setScope('here')}>{t('Only this spot', '只调这个位置')}</button>
-        <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>{t('Every spot', '所有位置都用')}</button>
+        <button className={scope === 'here' ? 'on' : ''} onClick={() => setScope('here')}>{t('This spot', '只这个位置')}</button>
+        <button className={scope === 'side' ? 'on' : ''} onClick={() => setScope('side')}>{ZH ? `${sideName(sl)}${KIND_NAME[kind]}` : `${groupOf(sl).endsWith('-l') ? 'Left' : 'Right'} ${KIND_NAME[kind].toLowerCase()}`}</button>
+        <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>{t('Everywhere', '所有位置')}</button>
       </div>
       <label className="tune-row">{t('Size', '大小')}<input type="range" min={0.4} max={2.5} step={0.05} value={cur.k} onChange={(e) => set({ k: +e.target.value })} /><code>×{cur.k.toFixed(2)}</code></label>
       <div className="tune-row">{t('Facing', '朝向')}<button className="btn ghost small" onClick={() => set({ flip: !cur.flip })}>⇋ {cur.flip ? t('Mirrored', '已翻转') : t('As drawn', '原方向')}</button></div>
+      {kind !== 'wall' && <div className="tune-row">{t('Lying', '摆法')}<button className="btn ghost small" onClick={() => set({ flat: !cur.flat })}>{cur.flat ? t('▭ Flat on the surface', '▭ 平放') : t('▯ Standing up', '▯ 立着')}</button></div>}
       <div className="tune-row">{t('Nudge', '微调')}
         <span className="tune-pad"><button onClick={() => nudge(0, -2)}>↑</button><button onClick={() => nudge(-2, 0)}>←</button><button onClick={() => nudge(2, 0)}>→</button><button onClick={() => nudge(0, 2)}>↓</button></span>
         <code>{cur.dx}, {cur.dy}</code></div>
@@ -445,7 +477,7 @@ function TunePanel({ id, sl, close }: { id: string; sl: string; close: () => voi
         <button className="btn ghost small" onClick={() => setTune(id, target, null)}>{t('Reset', '重置')}</button>
         <button className="btn small" onClick={copy}>{copied ? t('Copied!', '已复制！') : t('Copy all adjustments', '复制全部调节')}</button>
       </div>
-      <small>{t('Saved in this browser as you go. Copy all and send it to me to make it permanent.', '调节会自动存在这个浏览器里。点「复制全部调节」发给我，就能写进游戏里。')}</small>
+      <small>{t('Narrower settings win: this spot, then this side, then everywhere. Saved in this browser; copy all and send it to me to make it permanent.', '范围越小越优先：这个位置 > 这一侧 > 所有位置。会自动存在这个浏览器里，点「复制全部调节」发给我就能写进游戏。')}</small>
     </div>
   );
 }

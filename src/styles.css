@@ -1938,3 +1938,18 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .tune-foot { display: flex; gap: 6px; justify-content: space-between; }
 .tune-panel small { color: #8a7a6e; font-size: 11px; line-height: 1.4; white-space: normal; }
 .btn.small { padding: 5px 10px; font-size: 12px; }
+/* desk tuner v2: where a thing may go */
+.tune-sec { font-size: 12px; color: var(--sub, #8a7f76); margin: 8px 0 4px; }
+.tune-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.tune-kinds label { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; border: 1px solid #e3d8cc; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.tune-kinds label.on { background: #fff1e0; border-color: #f0b67a; }
+.tune-kinds input { margin: 0; }
+.tune-scope button { white-space: normal; line-height: 1.2; }
+/* pet accessories in the backpack */
+.pet-wear { display: contents; }
+.pet-wear > .sub { grid-column: 1 / -1; }
+.drawer-item.on { outline: 2px solid #f0b67a; background: #fff6ec; }
+.drawer-item small { font-size: 11px; color: #8a7f76; white-space: nowrap; }
+.wear-pic { width: 40px; height: 50px; background-size: 80px 50px; background-position: 0 0; image-rendering: pixelated; display: block; }
+.drawer-item small { margin-left: auto; } .wear-pic { flex: none; }
+.desk-storage .drawer { max-height: min(62vh, 520px); overflow-y: auto; overscroll-behavior: contain; }

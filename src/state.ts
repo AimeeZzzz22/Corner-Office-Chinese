@@ -42,6 +42,7 @@ export interface Save {
   // at home: the dish you last cooked (eat it at the table), a snack taken from the fridge, and sleep (real time)
   meal: { what: string; at: number } | null; snack: string | null; sleep: { since: number; nap: boolean } | null;
   rested: string;
+  petWear: string | null;   // what the pet is wearing: a blind-pack pet accessory id (pet:tiny_scarf etc.), or nothing
   lamps: boolean[];   // home lamps switched on (floor lamp, table lamp, bedside, desk)   // the day (toDateString) you woke after 8 hours' sleep: work orders that day give +20% XP
   // lookDone: the first-day look was picked (the booth then works as a retake)
   desk: string[];     // starter gifts already unwrapped
@@ -73,7 +74,7 @@ export const fresh = (): Save => {
   const company: CompanyId = Math.random() < 0.5 ? 'stitchlight' : 'moonpuff';      // the offer letter comes from a random company
   return { v: 1, name: '', coins: 0, xp: 0, company, hearts: zero(), ordersDone: zero(), tray: newTray(company), picked: null, order: null, result: null, phase: 'offer', fast: false, sound: true, music: true, musicVol: 0.6, labelsBy: {},
     look: { ...DEFAULT_LOOK }, pet: 'orange_cat', birthday: null, badgeNo: `${String(Math.floor(Math.random() * 9000) + 1000)}`, vibe: null, vibeDraws: 0,
-    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true] };
+    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: null };
 };
 
 const KEY = ZH ? 'corner-office-demo-v1-zh' : 'corner-office-demo-v1';   // both sites share one origin on GitHub Pages
@@ -112,6 +113,7 @@ export function load(): Save {
       if (s.meal === undefined) { out.meal = null; out.snack = null; out.sleep = null; }
       if (s.rested === undefined) out.rested = '';
       if (!Array.isArray(s.lamps)) out.lamps = [true, true, true, true];
+      if (typeof s.petWear !== 'string') out.petWear = null;
       if (s.music === undefined) { out.music = s.quiz?.sound !== 'silent' && s.quiz?.sound !== 'chime'; out.musicVol = 0.6; }
       out.look = fixLook(out.look); out.history = out.history ?? [];
       return out;

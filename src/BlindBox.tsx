@@ -4,7 +4,7 @@ import { Save } from './state';
 import { play } from './sfx';
 import { LiquidTabs, WinDots, stageK, useTear } from './ui';
 import { ZH, t } from './lang';
-import { bbId, deskable, registerBlind } from './deskSlots';
+import { bbId, deskable, registerBlind, WEARABLE } from './deskSlots';
 
 // ---------------- blind boxes, from the glass piggy bank ----------------
 // Every hour of finished work fills the piggy bank and earns one box (at most 8 a day). Opening one costs 45 Coins
@@ -24,7 +24,7 @@ let itemsP: Promise<{ odds: Record<Tier, number>; items: Item[] }> | null = null
 export const loadItems = () => (itemsP ||= fetch(`${A}items.json`).then((r) => r.json()).then((d0) => {
   const d = ZH ? { ...d0, items: d0.items.map((i: Item & { name_zh?: string; why_zh?: string }) => ({ ...i, name: i.name_zh ?? i.name, why: i.why_zh ?? i.why })) } : d0;
   // blind packs only hold things that fit on a desk (no furniture, rugs, wallpaper or garlands)
-  const items = (d.items as Item[]).filter((i) => !['normal', 'cute', 'secret'].includes(i.tier) || deskable(i.id));
+  const items = (d.items as Item[]).filter((i) => !['normal', 'cute', 'secret'].includes(i.tier) || deskable(i.id) || WEARABLE.includes(i.id));   // pet accessories stay in packs: they go on the pet
   registerBlind(items);
   return { ...d, items };
 }));

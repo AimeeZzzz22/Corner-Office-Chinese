@@ -19,7 +19,7 @@ import type { Note } from './state';
 import { Bakery, Fridge } from './Bakery';
 import { FORTUNES, FRIDGE, fridgeToday, treat, treatsToday } from './treats';
 import { Unwrap } from './Desk';
-import { SLOTS, STARTER, bbId, deskable, freeSlot, item as deskItem } from './deskSlots';
+import { SLOTS, STARTER, bbId, deskable, freeSlot, item as deskItem, WEARABLE, petSprite } from './deskSlots';
 import type { Tile } from './Office';
 import { Coach, GCtx, STEPS, TIPS, gEmit } from './Guide';
 import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, ruled, unreadChat, weekReview, QUICK_LATE, bossLine } from './work';
@@ -209,7 +209,7 @@ export default function App() {
     loadItems().then((d: { items: { id: string }[] }) => {
       const ids = d.items.map((i) => i.id).filter(deskable);
       setS((o) => {
-        const pack = { ...o.pack }; for (const id of ids) pack[id] = Math.max(1, pack[id] ?? 0);
+        const pack = { ...o.pack }; for (const id of [...ids, ...WEARABLE]) pack[id] = Math.max(1, pack[id] ?? 0);
         const desk = [...new Set([...o.desk, ...STARTER.map((i) => i.id), ...ids.map(bbId)])];
         const place: Record<string, string | null> = {}; for (const id of desk) place[id] = null;
         if (how === 'fill') {
@@ -336,14 +336,14 @@ export default function App() {
       {inOffice && <Office key={s.company} co={co} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
       {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={!!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!eating} menu={null}
         extras={{ fridge: false, surprise: false, doing: s.homeTask && isAct(s.homeTask.key) ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null,
-          pose: showerUntil ? SHOWER_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet, lamps: s.lamps, clothes: sheet }}
+          pose: showerUntil ? SHOWER_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet, petWear: s.petWear, lamps: s.lamps, clothes: sheet }}
         onAct={onAct} actLabel={actButton} actMenu={actMenu} onTowelOff={() => setTowel(false)} onPet={() => play('heart_pop', 0.4)} onPc={noop} editing={false} labels={null} onLabels={noop} playerSheet={showerUntil ? showerSheet : towel ? towelSheet : sheet} tour={null} onTourArrive={noop} clockScale={1} />}
       {s.phase === 'house' && fridgeOpen && <div className="home-shade" onClick={() => setFridgeOpen(false)}><FridgeCard s={s} close={() => setFridgeOpen(false)} take={(k) => { play('heart_pop', 0.4); up({ snack: k }); setFridgeOpen(false); homeSay(ZH ? `拿了${treat(k)?.name}，去小圆桌坐下慢慢享用吧。` : `Got the ${treat(k)?.name}. Sit at the table to eat it.`); }} /></div>}
       {s.phase === 'house' && s.sleep && <SleepCard s={s} wake={wake} />}
       {s.phase === 'house' && actOpen && isAct(actOpen) && <div className="home-shade" onClick={() => setActOpen(null)}><ActSheet k={actOpen} s={s} close={() => setActOpen(null)} start={(task) => { play('order_start', 0.5); setActOpen(null); up({ homeTask: task }); }} /></div>}
       {s.phase === 'house' && s.homeTask && <HomeTimer key={s.homeTask.startedAt} s={s} finish={finishHome} />}
       {s.phase === 'house' && homeToast && <div className="clock-toast">{homeToast}</div>}
-      {(s.phase === 'work' || s.phase === 'timesup' || s.phase === 'result') && <WorkScene sheet={sheet} pet={s.pet} place={s.place} />}
+      {(s.phase === 'work' || s.phase === 'timesup' || s.phase === 'result') && <WorkScene sheet={sheet} pet={petSprite(s.pet, s.petWear)} place={s.place} />}
       {arrive > 0 && inOffice && <Arrive key={arrive} name={co.name} done={() => setArrive(0)} />}
       {s.phase === 'desk' && <DeskView s={s} sheet={sheet} up={up} mode="desk" openPc={() => setPcOpen(true)} leave={() => { setPcOpen(false); setBackAt([...co.pc.stand] as Tile); up({ phase: 'free' }); }} />}
       {s.phase === 'focus' && fromDesk && <DeskView s={s} sheet={sheet} up={up} mode="still" />}

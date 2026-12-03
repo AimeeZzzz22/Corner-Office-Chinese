@@ -1,10 +1,10 @@
 // Fine-tuning how each thing looks on the desk: its size, which way it faces, and a small nudge, set per spot (or for
 // every spot at once with the key "<item>@*"). Tuned in the desk view (Settings > tune); the tuner keeps its changes in
 // this browser (localStorage 'deskTune') and can copy them out, to be written into BAKED below for everyone.
-export interface Tune { k?: number; flip?: boolean; dx?: number; dy?: number }
+export interface Tune { k?: number; flip?: boolean; dx?: number; dy?: number; flat?: boolean }   // flat: lying down on the surface
 export const BAKED: Record<string, Tune> = {   // set by the player in the tuner, 2026-12-02
   'bb:small:film_camera@shelf-rb1': { k: 0.7, flip: true, dx: 2, dy: 14 },
-  'bb:fav:rio@shelf-rb2': { k: 2.05, flip: false, dx: -2, dy: 0 },
+  'bb:fav:rio@*': { k: 1.6, flat: true },   // the idea notebook lies open, flat on the desk
   'bb:small:pen_cup@shelf-rt2': { k: 0.8, dx: -2, dy: 4 },
   'bb:small:sticky_notes@*': { k: 0.75, dx: 16, dy: 14 },
   'bb:wall_frame:cat_print@*': { k: 1.05, dx: 4, dy: 0 },
@@ -25,11 +25,13 @@ const KEY = 'deskTune';
 let local: Record<string, Tune> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })();
 const subs = new Set<() => void>();
 export const tuneKey = (item: string, slot: string | '*') => `${item}@${slot}`;
-/** the tune for an item in a spot: its all-spots tune, with this spot's own on top */
+/** the side group of a spot: 'desk-l2' -> 'desk-l', 'shelf-rt1' -> 'shelf-r', 'upper-r3' -> 'upper-r', 'wall-l1' -> 'wall-l' */
+export const groupOf = (slot: string) => slot.replace(/^([a-z]+)-([lr]).*$/, '$1-$2');
+/** the tune for an item in a spot: its every-spot tune, then this side's (e.g. every spot on the left desk), then this spot's own */
 export function tuneOf(item: string, slot: string): Required<Tune> {
-  const all = { ...BAKED[tuneKey(item, '*')], ...local[tuneKey(item, '*')] }, here = { ...BAKED[tuneKey(item, slot)], ...local[tuneKey(item, slot)] };
-  const t = { ...all, ...here };
-  return { k: t.k ?? 1, flip: t.flip ?? false, dx: t.dx ?? 0, dy: t.dy ?? 0 };
+  const get = (k: string) => ({ ...BAKED[tuneKey(item, k)], ...local[tuneKey(item, k)] });
+  const t = { ...get('*'), ...get(groupOf(slot)), ...get(slot) };
+  return { k: t.k ?? 1, flip: t.flip ?? false, dx: t.dx ?? 0, dy: t.dy ?? 0, flat: t.flat ?? false };
 }
 export function setTune(item: string, slot: string | '*', t: Tune | null) {
   const key = tuneKey(item, slot);
@@ -40,3 +42,17 @@ export function setTune(item: string, slot: string | '*', t: Tune | null) {
 export const ownTune = (item: string, slot: string | '*') => local[tuneKey(item, slot)];
 export const allTunes = () => ({ ...BAKED, ...local });
 export const onTune = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+
+// ---- where each thing may go (desk / upper / shelf / wall), changed in the tuner; overrides the item's own list
+export const BAKED_FITS: Record<string, string[]> = {
+  'bb:fav:rio': ['desk'],   // lies flat, so only on the desk: shelves hold things that stand up
+};
+const FKEY = 'deskFits';
+let localFits: Record<string, string[]> = (() => { try { return JSON.parse(localStorage.getItem(FKEY) ?? '{}'); } catch { return {}; } })();
+export const fitsOverride = (item: string): string[] | undefined => localFits[item] ?? BAKED_FITS[item];
+export function setFits(item: string, kinds: string[] | null) {
+  if (kinds) localFits = { ...localFits, [item]: kinds }; else { const { [item]: _, ...rest } = localFits; localFits = rest; }
+  try { localStorage.setItem(FKEY, JSON.stringify(localFits)); } catch { /* storage full or blocked */ }
+  subs.forEach((f) => f());
+}
+export const allFits = () => ({ ...BAKED_FITS, ...localFits });

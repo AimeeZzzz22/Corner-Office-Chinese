@@ -119,6 +119,7 @@ def quad(pal, pose, k, kind):
     if k: c.pts([(mx - 1, my + 3), (mx, my + 3)], INK); c.put(mx - 1, my + 2, pal['N'])
   if lie:                                                # front paws out in front
     c.pts([(x1 + 1, G), (x1 + 2, G), (x1 + 3, G)], pal['legs'][1])
+  c.anc = dict(hat=(hx0 + 3, hy - 1), neck=(hx0 - 1, hx0 + 3, hy + 5), bow=(hx0 + 5, hy - 1))
   return c
 
 # ------------------------------------------------------------------ bunny: hops on long back feet
@@ -155,6 +156,7 @@ def bunny(pal, pose, k):
   eyes(c, hx0 + 4, hy + 1, closed)
   c.put(hx0 + 7, hy + 3, pal['N']); c.put(hx0 + 3, hy + 4, P)
   if pose == 'yawn': c.pts([(hx0 + 6, hy + 5), (hx0 + 5, hy + 5)] + ([(hx0 + 5, hy + 6), (hx0 + 6, hy + 6)] if k else []), INK)
+  c.anc = dict(hat=(hx0 + 3, hy - 1), neck=(hx0 - 1, hx0 + 3, hy + 5), bow=(hx0 + 3, hy - 1))
   return c
 
 # ------------------------------------------------------------------ hamster: a ball on tiny feet
@@ -180,6 +182,7 @@ def hamster(pal, pose, k):
   eyes(c, ex, ey, closed)
   c.put(x1, top + 4, pal['N']); c.put(ex - 1, ey + 3, P)
   if pose == 'yawn': c.pts([(x1 - 1, top + 6)] + ([(x1, top + 6), (x1 - 1, top + 7)] if k else []), INK)
+  c.anc = dict(hat=(x1 - 4, top), neck=(x1 - 7, x1 - 2, top + 5), bow=(x0 + 4, top - 1))
   return c
 
 # ------------------------------------------------------------------ duckling: two webbed feet, waddles
@@ -201,6 +204,7 @@ def duck(pal, pose, k):
   if pose == 'sleep':                                    # head turned back, beak tucked into the feathers
     c.ell(x1 - 4, top - 1, 2.6, 2.2, B); c.pts([(x1 - 7, top), (x1 - 6, top)], Y)
     c.pts([(x1 - 3, top - 1), (x1 - 2, top - 1)], INK)
+    c.anc = dict(hat=(x1 - 4, top - 3), neck=(x1 - 7, x1 - 3, top + 1), bow=(x1 - 5, top - 3))
   else:
     hy = top - 5 - (1 if pose == 'yawn' and k == 1 else 0) - (1 if pose == 'stretch' and k == 1 else 0)
     hx = x1 - 2 + tilt
@@ -216,6 +220,7 @@ def duck(pal, pose, k):
     else:
       c.pts([(hx + 3, hy + 3), (hx + 4, hy + 3), (hx + 5, hy + 3)], Y); c.pts([(hx + 3, hy + 4), (hx + 4, hy + 4)], Q)
     c.put(hx, hy + 4, pal['P'])
+    c.anc = dict(hat=(hx, hy - 1), neck=(hx - 3, hx + 1, hy + 5), bow=(hx - 2, hy))
   if not lie:
     a, b = [(8, 11), (9, 11), (8, 11), (8, 10)][k] if pose == 'walk' else (8, 11)
     for fx, col in ((a, Q), (b, Y)):
@@ -255,6 +260,7 @@ def frog(pal, pose, k):
     if k: c.pts([(x, my + 1) for x in range(hx - 1, hx + 4)], INK); c.pts([(hx, my + 1), (hx + 1, my + 1)], pal['P'])
   else: c.pts([(x, my) for x in range(hx, hx + 4)], D)
   c.put(hx + 1, hy - 1, pal['P'])
+  c.anc = dict(hat=(hx - 2, hy - 2), neck=(hx - 4, hx, hy + 2), bow=(hx - 3, hy - 2))
   return c
 
 PETS = {
@@ -271,16 +277,72 @@ POSES = [('stand', 0), ('stand', 1), ('walk', 0), ('walk', 1), ('walk', 2), ('wa
          ('stretch', 0), ('stretch', 1), ('yawn', 0), ('yawn', 1)]
 LABELS = ['站着', '眨眼', '移动①', '移动②', '移动③', '移动④', '趴着', '睡觉', '呼吸', '伸懒腰①', '伸懒腰②', '打哈欠①', '打哈欠②']
 
-def cel(pet, pose, k):
+# ------------------------------------------------------------------ things a pet can wear (from blind packs), in the
+# colours of their pack pictures. Each returns {(x, y): colour} around an anchor; pixels the animal already has in ink
+# (eyes, mouth) are left alone, so a hat never covers an eye.
+WEAR = ['tiny_scarf', 'pet_hat', 'pet_bow']
+HAT = dict(B=hx('#8cc0ec'), D=hx('#5b7d9a'), T=hx('#e8eef5'))
+SCARF = dict(B=hx('#ec6f84'), D=hx('#c15b6c'), F=hx('#f5d08a'))
+BOW = dict(B=hx('#f39ab0'), D=hx('#c77e90'))
+def hat_px(cx, y, wide=3):
+  p = {}
+  for x in range(cx - wide, cx + wide + 1): p[(x, y)] = HAT['D']                       # brim
+  for yy in (y - 1, y - 2):
+    for x in range(cx - wide + 1, cx + wide): p[(x, yy)] = HAT['B']                   # crown
+  for x in range(cx - wide + 2, cx + wide - 1): p[(x, y - 3)] = HAT['T']               # light top
+  return p
+def scarf_px(x0, x1, y, tail_x, tail=2):
+  p = {}
+  for x in range(x0, x1 + 1): p[(x, y)] = SCARF['B']; p[(x, y + 1)] = SCARF['D']
+  for i in range(tail): p[(tail_x, y + 2 + i)] = SCARF['D']
+  p[(tail_x, y + 2 + tail)] = SCARF['F']                                                  # little tassel
+  return p
+def bow_px(bx, by):
+  p = {}
+  for dy in (-1, 0, 1): p[(bx - 2, by + dy)] = BOW['B']; p[(bx + 2, by + dy)] = BOW['B']
+  p[(bx - 1, by)] = BOW['B']; p[(bx + 1, by)] = BOW['B']; p[(bx, by)] = BOW['D']
+  return p
+def wear_px(wear, anc):
+  if wear == 'pet_hat': return hat_px(*anc['hat'])
+  if wear == 'tiny_scarf': x0, x1, y = anc['neck']; return scarf_px(x0, x1, y, x0)
+  return bow_px(*anc['bow'])
+
+def cel(pet, pose, k, wear=None):
   d = PETS[pet]
   pal = {key: (hx(v) if isinstance(v, str) and v.startswith('#') else tuple(hx(x) for x in v) if key == 'legs' else v) for key, v in d.items()}
-  if d['fn'] == 'quad': return quad(pal, pose, k, d['kind'])
-  return {'bunny': bunny, 'hamster': hamster, 'duck': duck, 'frog': frog}[d['fn']](pal, pose, k)
+  c = quad(pal, pose, k, d['kind']) if d['fn'] == 'quad' else {'bunny': bunny, 'hamster': hamster, 'duck': duck, 'frog': frog}[d['fn']](pal, pose, k)
+  if wear:
+    for (x, y), col in wear_px(wear, c.anc).items():
+      if c.p.get((x, y)) != INK: c.put(x, y, col)
+  return c
+
+# the front-facing desk pet (ob/pets/<pet>.png, two 16x20 frames, all eight share one body shape): same things, drawn on
+# top with an outline where they stick out past the animal
+FRONT = dict(hat=(7, 5), neck=(2, 13, 12), bow=(11, 5))
+def front(pet, wear):
+  im = Image.open(OUT + pet + '.png').convert('RGBA')
+  for f in range(im.width // 16):
+    if wear == 'pet_hat': h = hat_px(7, 5, 3); px = h | {(x + 1, y): c for (x, y), c in h.items()}   # one pixel wider, centred on the 16-wide head
+    elif wear == 'tiny_scarf': px = {k: v for k, v in scarf_px(2, 13, 12, 11).items()}; px.update({(10, y): c for (x, y), c in px.items() if x == 11 and y > 13})
+    else: px = bow_px(11, 5)
+    new = set()
+    for (x, y), col in px.items():
+      X = f * 16 + x
+      if 0 <= x < 16 and 0 <= y < 20:
+        if wear == 'tiny_scarf' and im.getpixel((X, y))[3] == 0 and y <= 13: continue   # the scarf stays on the body
+        im.putpixel((X, y), col + (255,)); new.add((X, y))
+    for (X, y) in new:
+      for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        q = (X + dx, y + dy)
+        if q not in new and f * 16 <= q[0] < f * 16 + 16 and 0 <= q[1] < 20 and im.getpixel(q)[3] == 0: im.putpixel(q, INK + (255,))
+  im.save(OUT + pet + '_' + wear + '.png')
 
 def build(pet):
-  sheet = Image.new('RGBA', (W * len(POSES), H), (0, 0, 0, 0))
-  for i, (p, k) in enumerate(POSES): sheet.paste(cel(pet, p, k).img(), (W * i, 0))
-  sheet.save(OUT + pet + '_home.png')
+  for wear in [None] + WEAR:
+    sheet = Image.new('RGBA', (W * len(POSES), H), (0, 0, 0, 0))
+    for i, (p, k) in enumerate(POSES): sheet.paste(cel(pet, p, k, wear).img(), (W * i, 0))
+    sheet.save(OUT + pet + '_home' + ('_' + wear if wear else '') + '.png')
+    if wear: front(pet, wear)
 
 if __name__ == '__main__':
   for p in PETS: build(p)

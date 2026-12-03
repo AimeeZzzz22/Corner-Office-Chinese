@@ -56,7 +56,7 @@ export const COWORKERS: Record<CoworkerId, Coworker> = {
     chat: t('Badge working okay? Good.', '工牌能用吧？那就好。'),
     jobs: [{ title: t('Sort the studio mail', '分拣工作室信件'), doing: t('Sorting the studio mail', '正在分拣信件') }, { title: t('Book the playtest room', '预订试玩室'), doing: t('Booking the playtest room', '正在订试玩室') }, { title: t('Update the asset list', '更新素材清单'), doing: t('Updating the asset list', '正在更新素材清单') }] },
   bean: { id: 'bean', name: t('Bean', '豆豆'), role: t('The studio cat', '工作室的猫'), owns: ['Chores'], spot: [392, 326], seat: [392, 312, 20], pet: true,
-    chat: t('Mrrp. (sits on your keyboard)', '喵呜。（坐到了你的键盘上）'),
+    chat: t('Mrrp. (blinks slowly at you from its bed)', '喵呜。（在窝里慢慢对你眨了眨眼）'),
     jobs: [{ title: t("Refill Bean's water", '给豆豆添水'), doing: t("Refilling Bean's water", '正在给豆豆添水') }, { title: t('Brush Bean', '给豆豆梳毛'), doing: t('Brushing Bean', '正在给豆豆梳毛') }, { title: t('Tidy the cat corner', '收拾猫咪角'), doing: t('Tidying the cat corner', '正在收拾猫咪角') }] },
 };
 export const COWORKER_IDS = Object.keys(COWORKERS) as CoworkerId[];
