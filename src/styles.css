@@ -1922,7 +1922,7 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .settings .music-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .settings .music-row input[type=range] { flex: 1; min-width: 90px; max-width: 140px; accent-color: #e8935f; }
 /* testing: the desk size / facing adjuster */
-.tune-panel { position: absolute; right: 16px; top: 220px; width: 280px; padding: 12px 14px; z-index: 40; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.tune-panel { position: absolute; right: 16px; top: 12px; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; width: 280px; padding: 12px 14px; z-index: 40; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .tune-head { display: flex; align-items: baseline; gap: 8px; }
 .tune-head b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tune-head span { color: #8a7a6e; font-size: 12px; white-space: nowrap; }
