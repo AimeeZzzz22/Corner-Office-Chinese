@@ -483,7 +483,7 @@ select.need { border-color: #e48a9a !important; }
 /* ---------------- blind boxes (test page) ---------------- */
 .bb-dim { position: absolute; inset: 0; z-index: 40; background: rgba(40,30,30,.45); display: grid; place-items: center; animation: fadeIn .2s ease; }
 .co-moonpuff .bb-dim { background: rgba(16,24,40,.5); }
-.bb { width: 1236px; height: 690px; padding: 18px 22px 16px; display: grid; grid-template-rows: auto 1fr auto; gap: 14px; }
+.bb { width: 1236px; height: 690px; padding: 18px 22px 16px; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; }   /* browser bar, header, the page, its footer: only the page stretches */
 .bb-head { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid var(--soft); padding-bottom: 12px; }
 .bb-title { font-size: 30px; }
 .bb-coins { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 17px; background: var(--soft); border-radius: 99px; padding: 5px 14px; }
@@ -554,8 +554,13 @@ select.need { border-color: #e48a9a !important; }
 .bb-maintabs button { border: 0; border-radius: 99px; padding: 8px 18px; background: var(--soft); font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .bb-maintabs button.on { background: var(--primary); box-shadow: inset 0 0 0 2px var(--primary-d); } .co-moonpuff .bb-maintabs button.on { color: #fff; }
 .bb-maintabs em { font-style: normal; background: #ec6f6f; color: #fff; border-radius: 99px; min-width: 20px; padding: 0 6px; font-size: 12px; line-height: 20px; text-align: center; }
-.shop-body { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; min-height: 0; grid-row: span 2; }
-.shop-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; overflow: auto; min-height: 0; padding: 2px 4px 2px 2px; align-content: start; }
+.shop-body { display: flex; flex-direction: column; gap: 14px; min-height: 0; grid-row: span 2; }
+.shop-body > .between { flex: none; }
+.shop-foot { flex: none; text-align: center; }
+.shop-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; overflow: auto; min-height: 0; flex: 0 1 auto; padding: 2px 4px 2px 2px; align-content: start; }
+/* a short shelf: the rest of the row is empty spots, the first saying more is on the way */
+.shop-slot { border: 2px dashed var(--edge); border-radius: 12px; opacity: .55; display: grid; place-items: center; align-content: center; gap: 4px; text-align: center; padding: 12px; color: var(--muted, #8a7a6a); font-size: 13px; min-height: 100%; }
+.shop-slot.note { opacity: .9; } .shop-slot.note span { font-size: 24px; }
 .shop-item { background: var(--highlight); border: 2px solid var(--edge); border-radius: 12px; padding: 12px 12px 14px; display: grid; justify-items: center; gap: 6px; text-align: center; }
 .shop-item.just { animation: pop .35s ease; } .shop-item b { font-size: 14px; line-height: 1.2; } .shop-item .sub { font-size: 12px; }
 .shop-pic { height: 74px; display: grid; place-items: center; }

@@ -248,8 +248,11 @@ function Catalogue({ s, up }: { s: Save; up: (p: Partial<Save>) => void }) {
             <button className="btn primary shop-buy" disabled={!can} onClick={() => buy(it)}>
               <img src={`${import.meta.env.BASE_URL}assets/coin.png`} alt="" /> {it.price}</button>
           </div>); })}
+        {data && list.length < 6 && Array.from({ length: 6 - list.length }, (_, i) => i === 0
+          ? <div key="more" className="shop-slot note"><span>🛍️</span><b>{t('More on the way', '更多好物上新中')}</b><small>{t('Check back next week', '下周再来看看')}</small></div>
+          : <div key={i} className="shop-slot" aria-hidden />)}
       </div>
-      <div className="sub">{t('Things you buy go into your backpack. Placing them in your corner comes later in the demo.', '买到的东西会放进背包。把它们摆到你的角落，会在之后的版本里加入。')}</div>
+      <div className="sub shop-foot">{t('Things you buy go into your backpack: open your desk to set them out.', '买到的东西会放进背包，打开工位就能摆出来。')}</div>
     </div>
   );
 }
