@@ -118,10 +118,11 @@ export const slot = (id: string) => (isFree(id) ? freeSpot(id) : SLOTS.find((s) 
 // Each thing's real outline decides where it touches the surface: the lowest drawn pixel of each column of its picture
 // (Desk.tsx reads them from the pictures and hands them over with setProfile). u, v run 0-1 across and down the box;
 // pad is the empty strip under the drawing, so a freely placed thing stands with its visible bottom on the spot.
-export interface Profile { pts: [number, number][]; pad: number }
+export interface Profile { pts: [number, number][]; pad: number; glow?: { u: number; v: number; r: number; c: [number, number, number] } }   // glow: a lamp's lit part
 const PROFILE = new Map<string, Profile>();
 export const setProfile = (id: string, p: Profile) => PROFILE.set(id, p);
 export const hasProfile = (id: string) => PROFILE.has(id);
+export const getProfile = (id: string) => PROFILE.get(id);
 /** a thing's foot in a spot: where it touches the surface (after its tune), how wide, and which way the surface runs.
  *  In a free spot ('desk-l@x,y') x,y is the visible bottom itself, so the slot-era nudges (dx, dy) don't apply. */
 export function foot(itemId: string, sl: string) {

@@ -5,10 +5,11 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
+import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
+import type { Profile } from './deskSlots';
 import { careUpdate, tierOf, TOYS } from './pet';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
@@ -47,6 +48,7 @@ function usePics(pet: string): Pics {
   if (!ref.current.pet.src.endsWith(`${pet}.png`)) ref.current.pet.src = `${A}ob/pets/${pet}.png`;
   return ref.current;
 }
+const isLamp = (id: string) => id === 'lamp' || id.startsWith('bb:lamp:');
 // read a thing's outline from its picture: per column, the lowest drawn pixel (see deskSlots Profile)
 const profCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
 function readProfile(pics: Pics, id: string) {
@@ -57,7 +59,16 @@ function readProfile(pics: Pics, id: string) {
   const c = profCanvas.getContext('2d', { willReadFrequently: true })!; c.clearRect(0, 0, w, h); c.drawImage(im, sx, sy, w, h, 0, 0, w, h);
   const d = c.getImageData(0, 0, w, h).data, pts: [number, number][] = []; let low = 0;
   for (let x = 0; x < w; x++) { for (let y = h - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 40) { pts.push([(x + 0.5) / w, (y + 1) / h]); low = Math.max(low, y + 1); break; } }
-  if (pts.length) setProfile(id, { pts, pad: 1 - low / h });
+  // a lamp's lit part: the brightest fifth of its pixels (the shade, the globe, the glowing wax); where and what colour
+  let glow: Profile['glow'];
+  if (isLamp(id)) {
+    const px: [number, number, number, number, number, number][] = [];
+    for (let y = 0; y < h * 0.62; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200 /* top part only: the light, not the base */) px.push([x, y, d[i], d[i + 1], d[i + 2], d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11]); }
+    px.sort((a, b) => b[5] - a[5]); const top = px.slice(0, Math.max(4, Math.round(px.length / 5)));
+    if (top.length) { const m = (k: number) => top.reduce((s, p) => s + p[k], 0) / top.length, sx = Math.sqrt(top.reduce((s, p) => s + (p[0] - m(0)) ** 2 + (p[1] - m(1)) ** 2, 0) / top.length);
+      glow = { u: (m(0) + 0.5) / w, v: (m(1) + 0.5) / h, r: Math.max(sx * 2, w * 0.35) / w, c: [m(2), m(3), m(4)].map((v) => Math.round(v * 0.5 + 255 * 0.5)) as [number, number, number] }; }
+  }
+  if (pts.length) setProfile(id, { pts, pad: 1 - low / h, glow });
 }
 function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string; bad?: boolean } | null; glow?: HTMLCanvasElement | null } = {}) {
   // start every frame from a clean slate: a mirror or flat-lay left switched on (say a frame cut short while pictures
@@ -109,6 +120,21 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     if (tu.flip) x.restore();
   }
   x.globalAlpha = 1; x.filter = 'none'; mon();
+  // lamps: a soft light round the lit part and a small warm pool on the surface below, like the lamps at home
+  x.save(); x.globalCompositeOperation = 'lighter';
+  for (const { it, at, tu, ghost } of on) {
+    const g = getProfile(it.id)?.glow; if (!g || ghost || opts.lifted === it.id) continue;
+    const bw = it.box[2] * tu.k, bh = it.box[3] * tu.k, gx = at[0] + (tu.flip ? 0.5 - g.u : g.u - 0.5) * bw, gy = at[1] - bh + g.v * bh, r = g.r * bw * 2.2, [cr, cg, cb] = g.c;
+    const halo = x.createRadialGradient(gx, gy, 0, gx, gy, r);
+    halo.addColorStop(0, `rgba(${cr},${cg},${cb},0.30)`); halo.addColorStop(0.45, `rgba(${cr},${cg},${cb},0.12)`); halo.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    x.fillStyle = halo; x.fillRect(gx - r, gy - r, r * 2, r * 2);
+    const fy = at[1] - (getProfile(it.id)?.pad ?? 0) * bh, pr = bw * 0.95;   // its visible bottom
+    x.save(); x.translate(at[0], fy); x.scale(1, 0.42);
+    const pool = x.createRadialGradient(0, 0, 0, 0, 0, pr);
+    pool.addColorStop(0, `rgba(${cr},${cg},${cb},0.22)`); pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    x.fillStyle = pool; x.fillRect(-pr, -pr, pr * 2, pr * 2); x.restore();
+  }
+  x.restore();
   // today's treats sit in free spots on the desk (at most two are shown)
   const used = new Set(Object.values(place).filter(Boolean));
   const free = ['desk-l2', 'desk-r2', 'desk-l1', 'desk-r3', 'desk-l3', 'desk-r1'].filter((id) => !used.has(id));
