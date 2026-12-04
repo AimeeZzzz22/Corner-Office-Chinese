@@ -29,6 +29,12 @@ xs = np.arange(im.shape[1])[None, :].repeat(im.shape[0], 0)
 mid = (xs >= MIDDLE[0]) & (xs < MIDDLE[1])
 left = xs < 640
 out[desk & left & ~mid] = 1; out[desk & ~left & ~mid] = 2
+# the top shelf runs on behind the monitor, which hides its front part: fill that in from the strip's own front edge
+# (2:1 lines meeting in the corner), so things can stand back there and be partly hidden by the monitor
+ys = np.arange(im.shape[0])[:, None].repeat(im.shape[1], 1)
+front = np.where(xs < 640, 321 - 0.5 * (xs - 580), 319 + 0.5 * (xs - 696))
+behind = (xs >= 584) & (xs < 697) & (ys >= 240 + np.abs(xs - 640) * 0.5) & (ys <= front)
+up = up | behind
 out[up & left] = 3; out[up & ~left] = 4   # the corner behind the monitor too
 lab2, n2 = ndimage.label(colour('#c9a283'))
 shelves = sorted([i for i in range(1, n2 + 1) if (lab2 == i).sum() > 800], key=lambda i: (np.where(lab2 == i)[1].mean() > 640, np.where(lab2 == i)[0].mean()))

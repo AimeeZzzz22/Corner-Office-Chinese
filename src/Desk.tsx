@@ -71,7 +71,7 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   for (const [id] of ents) if (!hasProfile(id)) readProfile(pics, id);   // each thing's outline, once its picture is in
   const on = ents.filter(([, sl]) => sl).map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!); return { it: item(id), tu, ghost, at: drawAt(id, sl!), lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
   // the monitor stands in the desk's corner: things on the top shelf behind it are drawn first, then it goes over them
-  let monDone = false; const mon = () => { if (!monDone && pics.mon.complete) x.drawImage(pics.mon, 584, 292); monDone = true; };
+  let monDone = false; const mon = () => { if (!monDone && pics.mon.complete) { x.save(); x.globalAlpha = 1; x.filter = 'none'; x.drawImage(pics.mon, 584, 292); x.restore(); } monDone = true; };
   for (const { it, at, lean, tu, right, ghost } of on) {
     if (at[1] > 388) mon();
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
@@ -190,7 +190,8 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   const openSlots = (id: string, from: string | null) => { const others = feetOf(id, place); return SLOTS.filter((sl) => fits(id, sl.id) && (sl.id === from || (!used.has(sl.id) && !clash(id, sl.id, place, others)))); };
   // the spot a dragged thing would land on: anywhere its foot fits on a surface (desk, its top shelf, wall shelves)
   // free things (desk, its top shelf, wall shelves) follow the pointer exactly: drawn where they are, red where they can't go
-  const candFor = (id: string, ax: number, ay: number) => (freeKinds(id) ? spotAt(id, ax, ay, { ...place, [id]: null }) : null);
+  // (or, a hair off a surface's edge, the nearest spot that fits — what letting go would do)
+  const candFor = (id: string, ax: number, ay: number) => (freeKinds(id) ? findSpot(id, ax, ay, { ...place, [id]: null }) : null);
   const putAt = (id: string, sl: string | null) => { up({ place: { ...place, [id]: sl } }); play(sl ? 'coin' : 'ui_tap', sl ? 0.25 : 0.4); };
 
   // pick up an item on the desk (or from the storage drawer) and drag it to an open spot

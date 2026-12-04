@@ -111,6 +111,8 @@ export function loadSurfaces(src: string) {
 export const surfReady = () => !!surf;
 export const surfAt = (x: number, y: number) => (surf && x >= 0 && y >= 0 && x < SW && y < SH ? surf[(y | 0) * SW + (x | 0)] : 0);
 export const isFree = (sl: string) => sl.includes('@');
+// the top shelf's two halves meet in the corner behind the monitor: one surface there, so a thing may straddle the corner
+const level = (v: number) => (v === 4 ? 3 : v);
 const freeSpot = (id: string): Slot => { const [s, xy] = id.split('@'), [x, y] = xy.split(',').map(Number); return { id, kind: SURFACES.find(([n]) => n === s)?.[1] ?? 'desk', at: [x, y] }; };
 export const slot = (id: string) => (isFree(id) ? freeSpot(id) : SLOTS.find((s) => s.id === id)!);
 // Each thing's real outline decides where it touches the surface: the lowest drawn pixel of each column of its picture
@@ -143,7 +145,7 @@ const clashes = (a: Foot, b: Foot) => { const ax = a.x + a.mid, bx = b.x + b.mid
 /** does a thing in this spot put its foot on another thing's foot (same surface)? */
 export function clash(itemId: string, sl: string, place: Record<string, string | null>, others?: Others) {
   const me = foot(itemId, sl), s = surfAt(me.x, me.y - 1);
-  return (others ?? feetOf(itemId, place)).some(({ o, f, s: fs }) => (s ? fs === s : o === sl) && (o === sl || clashes(me, f)));
+  return (others ?? feetOf(itemId, place)).some(({ o, f, s: fs }) => (s ? level(fs) === level(s) : o === sl) && (o === sl || clashes(me, f)));
 }
 type Others = { o: string; f: Foot; s: number }[];
 /** everything else's foot, worked out once (dragging tries many spots against the same desk) */
@@ -156,7 +158,7 @@ function onSurface(itemId: string, f: Foot): number {
   const r = (f.slope > 0) !== f.flip, u = r ? [0.9, 0.45] : [0.9, -0.45], v = r ? [-0.9, 0.45] : [0.9, 0.45];
   const pts: [number, number][] = f.flat ? [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0, 0]].map(([a, b]) => [f.x + a * f.w * u[0] + b * f.h * v[0], f.y - f.h / 4 + a * f.w * u[1] + b * f.h * v[1]] as [number, number])
     : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
-  return pts.every(([x, y]) => surfAt(x, y) === s) ? s : 0;
+  return pts.every(([x, y]) => level(surfAt(x, y)) === level(s)) ? s : 0;
 }
 /** the free spot with this thing's foot exactly at (x, y), if it fits there; else null */
 export function spotAt(itemId: string, x: number, y: number, place: Record<string, string | null>, others = feetOf(itemId, place)): string | null {
