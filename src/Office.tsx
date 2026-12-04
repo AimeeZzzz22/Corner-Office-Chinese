@@ -306,9 +306,12 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         const taken = takenBy(p), r = advance(p, dt, pace() * (dressRef.current !== null ? 0.35 : 1),  (tl) => !p.ghost && taken.has(tl[1] * g.w + tl[0]));
         if (r === 'blocked') {
           p.wait -= dt; p.stuck = (p.stuck ?? 0) + dt;
-          // a coworker standing still in the way steps aside after a moment
-          const blocker = p.stuck > 0.8 ? list.find((n) => up(n) && !n.moving && !n.hold && !isGuide(n) && !COWORKERS[n.id].pet && n.cur[0] === p.path[0][0] && n.cur[1] === p.path[0][1]) : undefined;
-          if (blocker && stepAside(blocker, pathSet(p))) p.stuck = 0;
+          // a coworker standing still in the way: if they're on the very spot you're going to, they step aside after a
+          // moment; if they're only in the way, you turn sideways and slip past them (they stay where they are)
+          const blocker = p.stuck > 0.4 ? list.find((n) => up(n) && !n.moving && !n.hold && !isGuide(n) && !COWORKERS[n.id].pet && n.cur[0] === p.path[0][0] && n.cur[1] === p.path[0][1]) : undefined;
+          const onGoal = !!blocker && !!p.target && blocker.cur[0] === p.target[0] && blocker.cur[1] === p.target[1];
+          if (blocker && onGoal) { if (p.stuck > 0.8 && stepAside(blocker, pathSet(p))) p.stuck = 0; }
+          else if (blocker && !p.ghost) { p.ghost = 0.9; p.stuck = 0; }
           if (p.wait <= 0 && p.target && !p.follow) {
             p.wait = 0.3; const rt = routes(g, p.cur, taken); const [tx, ty] = centre(p.target);
             // go round people in the way; settle for the nearest spot only when someone is standing on the target itself
@@ -566,7 +569,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           if (Math.abs(dx) >= 11 || Math.abs(dy) >= 11) continue;
           const along = a.moving ? (a.dir === 0 || a.dir === 2 ? 'x' : 'y') : b.moving ? (b.dir === 0 || b.dir === 2 ? 'x' : 'y') : 'y';   // dir 0 right, 2 left
           const k = (1 - Math.max(Math.abs(dx), Math.abs(dy)) / 11), sg = (along === 'x' ? dy : dx) >= 0 ? 1 : -1;
-          const o: [number, number] = along === 'x' ? [0, 3 * k * sg] : [6 * k * sg, 0];
+          const o: [number, number] = along === 'x' ? [0, 5 * k * sg] : [6 * k * sg, 0];
           const oa = side.get(a) ?? [0, 0], ob = side.get(b) ?? [0, 0]; side.set(a, [oa[0] - o[0], oa[1] - o[1]]); side.set(b, [ob[0] + o[0], ob[1] + o[1]]); } }
       const drawWalker = (w: Walker, sh: CanvasImageSource, alpha: number) => {
         const [ox, oy] = side.get(w) ?? [0, 0];
@@ -889,9 +892,9 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       const mr = grid.props?.mat, onMat = mr && co.acts && mx >= mr[0] - 2 && mx < mr[0] + 18 && my >= mr[1] - 4 && my < mr[1] + 58 ? allSpots().find((s) => s.key === 'workout') : undefined;
       const spot = marker ?? (seatHit ? allSpots().find((s) => s.id === seatHit.id) : undefined) ?? onMat ?? near;
       const tile: Tile = [Math.floor(mx / T), Math.floor(my / T)];
-      // a spot whose stand a coworker is standing on is still where you go: they make room, or you squeeze in beside them
-      // (or stands in the only way there): people on their feet make room, so route past them; only seats and furniture block
-      if (spot && !rt.pathTo(spot.stand)) { const seats = new Set<number>(); for (const n of list) if (n.state === 'sit') seatTiles(n.id, grid, seats); const rt2 = routes(grid, p.cur, seats); if (rt2.pathTo(spot.stand)) rt = rt2; }
+      // somebody standing on a spot's stand, or in the only way to where you clicked, doesn't send you somewhere else:
+      // people on their feet make room (or you squeeze past them), so route past them; only seats and furniture block
+      if (!(spot ? rt.pathTo(spot.stand) : rt.pathTo(tile))) { const seats = new Set<number>(); for (const n of list) if (n.state === 'sit') seatTiles(n.id, grid, seats); const rt2 = routes(grid, p.cur, seats); if (rt2.pathTo(spot ? spot.stand : tile)) rt = rt2; }
       target = spot && rt.pathTo(spot.stand) ? spot.stand : rt.pathTo(tile) ? tile : rt.nearest(mx, my);
       sitRef.current = seatHit && !seatHit.seat!.lie && spot && (spot as unknown as { id: string }).id === seatHit.id ? seatHit.id : null;   // only a click on the seat itself sits you down
       // the bed: walk to the spot of floor nearest the click (straight-line), stand there, and the bubble asks whether to sleep
