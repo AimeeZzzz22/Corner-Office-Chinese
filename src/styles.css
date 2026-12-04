@@ -1998,3 +1998,4 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .pet-nick { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 4px; }
 .pet-nick .opt { font-weight: 400; font-size: 12px; color: #9a8f88; }
 .pet-nick input { font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #e3d8cc; max-width: 240px; }
+.item-ghost.nope { opacity: .55; filter: grayscale(.6) drop-shadow(0 0 6px rgba(220, 60, 60, .8)); }

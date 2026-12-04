@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ZH, t } from './lang';
 import { DIR_COL } from './look';
 import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
+import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, findSpot, clash, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
@@ -47,18 +47,21 @@ function usePics(pet: string): Pics {
   if (!ref.current.pet.src.endsWith(`${pet}.png`)) ref.current.pet.src = `${A}ob/pets/${pet}.png`;
   return ref.current;
 }
-function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[] } = {}) {
+function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string } | null; glow?: HTMLCanvasElement | null } = {}) {
   // start every frame from a clean slate: a mirror or flat-lay left switched on (say a frame cut short while pictures
   // load) would otherwise build up and slide the whole desk off to one side
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
   x.clearRect(0, 0, W, H);
   if (pics.back.complete) x.drawImage(pics.back, 0, 0);
-  const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
-  for (const { it, at, lean, tu, right } of on) {
+  if (opts.glow) x.drawImage(opts.glow, 0, 0);   // dragging: where it may stand
+  const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
+  if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
+  const on = ents.filter(([, sl]) => sl).map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, ghost, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
+  for (const { it, at, lean, tu, right, ghost } of on) {
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
     // turned the other way: mirror it about its own middle
     if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
-    x.globalAlpha = opts.lifted === it.id ? 0.3 : 1;
+    x.globalAlpha = ghost ? 0.85 : opts.lifted === it.id ? 0.25 : 1;
     if (it.src) {   // from a blind pack or the shop; a picture on the wall slants with the wall (2:1, like the shelves)
       if (!pics.atlas.complete) { if (tu.flip) x.restore(); continue; }   // not loaded yet: undo the mirror before moving on
       if (lean) {
@@ -121,7 +124,7 @@ export function WorkScene({ sheet, pet, place, treats = [] }: { sheet: HTMLCanva
 // ---------------- the player's own desk, seen from behind the chair ----------------
 // mode 'gifts': first day, the starter things are still wrapped. 'desk': sat at the desk in free time.
 // 'still': just the picture, behind another screen.
-interface Held { id: string; from: string | null; px: number; py: number; ox: number; oy: number; sx: number; sy: number; dragging: boolean }
+interface Held { id: string; from: string | null; px: number; py: number; ox: number; oy: number; sx: number; sy: number; dragging: boolean; cand?: string | null }
 export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   s: Save; sheet: HTMLCanvasElement | null; up: (p: Partial<Save>) => void; mode: 'gifts' | 'desk' | 'still'; openPc?: () => void; leave?: () => void;
 }) {
@@ -155,16 +158,20 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
     if (miss.length || moved) up({ desk: [...s.desk, ...miss.map(bbId)], place: pl }); }).catch(() => {}); }, []);
   const step = (from: number) => setTut((t) => (t === from ? from + 1 : t));
   const place = s.place, live = mode !== 'still';
-  const st = useRef({ place, held, sheet, treats: treatsToday(s.treats).have }); st.current = { place, held, sheet, treats: treatsToday(s.treats).have };
+  useEffect(() => { loadSurfaces(A + 'ob/starter/surfaces.png'); }, []);
+  const glow = useMemo(() => (held?.dragging && freeKinds(held.id) ? surfGlow(held.id) : null), [held?.id, held?.dragging]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const st = useRef({ place, held, sheet, glow, treats: treatsToday(s.treats).have }); st.current = { place, held, sheet, glow, treats: treatsToday(s.treats).have };
   useEffect(() => {
     const cv = ref.current!, x = cv.getContext('2d')!; x.imageSmoothingEnabled = false; let raf = 0; const t0 = performance.now();
-    const draw = (now: number) => { const { place, held, sheet, treats } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { lifted: held?.dragging ? held.id : null, treats }); raf = requestAnimationFrame(draw); };
+    const draw = (now: number) => { const { place, held, sheet, treats, glow } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { lifted: held?.dragging ? held.id : null, treats, glow, preview: held?.dragging && held.cand ? { id: held.id, sl: held.cand } : null }); raf = requestAnimationFrame(draw); };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, []);
 
   const toDesk = (cx: number, cy: number) => { const r = stage.current!.getBoundingClientRect(); return [((cx - r.left) / r.width) * W, ((cy - r.top) / r.height) * H] as const; };
   const used = new Set(Object.values(place).filter(Boolean) as string[]);
-  const openSlots = (id: string, from: string | null) => SLOTS.filter((sl) => fits(id, sl.id) && (!used.has(sl.id) || sl.id === from));
+  const openSlots = (id: string, from: string | null) => SLOTS.filter((sl) => fits(id, sl.id) && (sl.id === from || (!used.has(sl.id) && !clash(id, sl.id, { ...place, [id]: null }))));
+  // the spot a dragged thing would land on: anywhere its foot fits on a surface (desk, its top shelf, wall shelves)
+  const candFor = (id: string, ax: number, ay: number) => (freeKinds(id) ? findSpot(id, ax, ay, { ...place, [id]: null }) : null);
   const putAt = (id: string, sl: string | null) => { up({ place: { ...place, [id]: sl } }); play(sl ? 'coin' : 'ui_tap', sl ? 0.25 : 0.4); };
 
   // pick up an item on the desk (or from the storage drawer) and drag it to an open spot
@@ -187,7 +194,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
     if (!held) return;
     const move = (e: PointerEvent) => {
       const [dx, dy] = toDesk(e.clientX, e.clientY);
-      setHeld((h) => h && { ...h, px: dx, py: dy, dragging: h.dragging || Math.hypot(e.clientX - h.sx, e.clientY - h.sy) > 6 });
+      setHeld((h) => h && { ...h, px: dx, py: dy, dragging: h.dragging || Math.hypot(e.clientX - h.sx, e.clientY - h.sy) > 6, cand: candFor(h.id, dx + h.ox, dy + h.oy) });
     };
     const upH = (e: PointerEvent) => {
       const h = held; setHeld(null);
@@ -196,9 +203,11 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
         tap(); return;
       }
       if ((document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('.desk-storage')) { putAt(h.id, null); step(2); return; }   // dropped on the backpack
-      const [dx, dy] = toDesk(e.clientX, e.clientY), ax = dx + h.ox, ay = dy + h.oy;
+      const [dx, dy] = toDesk(e.clientX, e.clientY), ax = dx + h.ox, ay = dy + h.oy, cand = candFor(h.id, ax, ay);
+      if (cand) { putAt(h.id, cand); if (!h.from) setDrawer(false); step(2); return; }
       let best: string | null = null, bd = 80;
-      for (const sl of openSlots(h.id, h.from)) { const d = Math.hypot(sl.at[0] - ax, sl.at[1] - ay); if (d < bd) { bd = d; best = sl.id; } }
+      for (const sl of openSlots(h.id, h.from).filter((x) => x.kind === 'wall' || x.kind === 'pet')) {   // walls and beside the pet keep their set spots
+        const d = Math.hypot(sl.at[0] - ax, sl.at[1] - ay); if (d < bd) { bd = d; best = sl.id; } }
       if (best && best !== h.from) { putAt(h.id, best); if (!h.from) setDrawer(false); step(2); }
     };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', upH, { once: true });
@@ -206,7 +215,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   }, [held?.id, held?.dragging, place]);
 
   const showFor = held?.dragging ? held : placing;
-  const marks = showFor ? openSlots(showFor.id, showFor.from) : [];
+  const marks = showFor ? openSlots(showFor.id, showFor.from).filter((x) => !held?.dragging || x.kind === 'wall' || x.kind === 'pet') : [];
   const stored = s.desk.filter((d) => !place[d]);
   const left = STARTER.filter((g) => !s.desk.includes(g.id));
   const all = left.length === 0;
@@ -249,8 +258,8 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
           </div>); })()}
         {mode === 'gifts' && all && (tut === 0 || tut === 2) && !held && !menuFor && !placing && Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => {
           const at = slot(sl!).at, [, , bw, bh] = item(id).box; return <span key={id} className="tut-ring" style={{ ...pct(at[0], at[1] - bh / 2), width: `${((bw + 30) / W) * 100}%`, height: `${((bh + 30) / H) * 100}%` }} />; })}
-        {held?.dragging && (() => { const [, , bw, bh] = item(held.id).box, k = 100 / W; return (
-          <span className="item-ghost" style={{ ...pct(held.px + held.ox - bw / 2, held.py + held.oy - bh), width: `${bw * k}%`, height: `${(bh / H) * 100}%` }}>
+        {held?.dragging && !held.cand && (() => { const [, , bw, bh] = item(held.id).box, k = 100 / W; return (
+          <span className={`item-ghost${freeKinds(held.id) ? ' nope' : ''}`} style={{ ...pct(held.px + held.ox - bw / 2, held.py + held.oy - bh), width: `${bw * k}%`, height: `${(bh / H) * 100}%` }}>
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
       {petOpen && mode === 'desk' && <div className="pet-shade" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPetOpen(false)}>
@@ -459,7 +468,7 @@ const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌
 const KIND_NAME: Record<string, string> = Object.fromEntries(KINDS);
 const sideName = (sl: string) => (groupOf(sl).endsWith('-l') ? t('left ', '左边') : t('right ', '右边'));
 /** "Left desk 2", "右边墙架 1" */
-export const spotName = (sl: string) => { const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
+export const spotName = (sl: string) => { if (isFree(sl)) return `${sideName(sl)}${KIND_NAME[slot(sl).kind]}${t(' · placed freely', ' · 自由摆放')}`; const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
 function TunePanel({ id, sl, pool, close, refit, put }: { id: string; sl: string; pool: string[]; close: () => void; refit: () => void; put: (id: string, sl: string) => void }) {
   const grp = groupOf(sl);
   const [scope, setScope] = useState<'here' | 'side' | 'all'>(ownTune(id, sl) ? 'here' : ownTune(id, grp) ? 'side' : ownTune(id, '*') ? 'all' : 'side');
@@ -485,7 +494,7 @@ function TunePanel({ id, sl, pool, close, refit, put }: { id: string; sl: string
           {[...new Set([id, ...pool])].filter((p) => p === id || fits(p, sl)).map((p) => ({ p, n: item(p).name || p })).sort((a, b) => a.n.localeCompare(b.n)).map(({ p, n }) => <option key={p} value={p}>{n}</option>)}
         </select></label>
         <label>{t('Spot', '位置')}<select value={sl} onChange={(e) => put(id, e.target.value)}>
-          {SLOTS.filter((x) => x.id === sl || fits(id, x.id)).map((x) => <option key={x.id} value={x.id}>{spotName(x.id)}</option>)}
+          {isFree(sl) && <option value={sl}>{spotName(sl)}</option>}{SLOTS.filter((x) => x.id === sl || fits(id, x.id)).map((x) => <option key={x.id} value={x.id}>{spotName(x.id)}</option>)}
         </select></label>
       </div>
       <div className="tune-sec">{t('Can go on', '能放在哪里')}</div>

@@ -1,5 +1,5 @@
 import { t } from './lang';
-import { fitsOverride } from './deskTune';
+import { fitsOverride, groupOf, tuneOf } from './deskTune';
 import { TOYS } from './pet';
 // ---------------- where things can go on the player's desk ----------------
 // All numbers are in the desk picture's own pixels (1280 x 832, public/assets/ob/starter/back.png).
@@ -96,12 +96,74 @@ const baseItem = (id: string): DeskItem => { const b = baseItem0(id); return b.f
 // where a thing may go can be changed in the desk tuner (deskTune.ts)
 export const item = (id: string): DeskItem => { const b = baseItem(id), f = fitsOverride(id); return f ? { ...b, fits: f as SlotKind[] } : b; };
 export const defaultFits = (id: string) => baseItem(id).fits;
-export const slot = (id: string) => SLOTS.find((s) => s.id === id)!;
+// ---------- free placement: things that stand (desk top, its top shelf, wall shelves) go anywhere on those surfaces,
+// as long as their foot doesn't sit on another thing's foot (the tops may overlap). A free spot is 'desk-l@452,500':
+// the surface, then where the thing's foot is. The surfaces come from surfaces.png (tools/desk_surfaces.py).
+export const SURFACES: [string, SlotKind][] = [['', 'desk'], ['desk-l', 'desk'], ['desk-r', 'desk'], ['upper-l', 'upper'], ['upper-r', 'upper'], ['shelf-lt', 'shelf'], ['shelf-lb', 'shelf'], ['shelf-rt', 'shelf'], ['shelf-rb', 'shelf']];
+const SW = 1280, SH = 832;
+let surf: Uint8Array | null = null;
+export function loadSurfaces(src: string) {
+  if (surf) return;
+  const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = SW; c.height = SH; const x = c.getContext('2d')!; x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, SW, SH).data; surf = new Uint8Array(SW * SH); for (let i = 0; i < surf.length; i++) surf[i] = d[i * 4]; };
+  im.src = src;
+}
+export const surfReady = () => !!surf;
+export const surfAt = (x: number, y: number) => (surf && x >= 0 && y >= 0 && x < SW && y < SH ? surf[(y | 0) * SW + (x | 0)] : 0);
+export const isFree = (sl: string) => sl.includes('@');
+const freeSpot = (id: string): Slot => { const [s, xy] = id.split('@'), [x, y] = xy.split(',').map(Number); return { id, kind: SURFACES.find(([n]) => n === s)?.[1] ?? 'desk', at: [x, y] }; };
+export const slot = (id: string) => (isFree(id) ? freeSpot(id) : SLOTS.find((s) => s.id === id)!);
+/** a thing's foot in a spot: where it touches the surface (after its tune), how wide, and which way the surface runs */
+export function foot(itemId: string, sl: string) {
+  const tu = tuneOf(itemId, sl), at = slot(sl).at, [, , bw, bh] = item(itemId).box;
+  const w = bw * tu.k, h = bh * tu.k, slope = groupOf(sl).endsWith('-l') ? -0.5 : 0.5;
+  return { x: at[0] + tu.dx, y: at[1] + tu.dy, w, h, flat: tu.flat, flip: tu.flip, slope, depth: tu.flat ? h * 0.55 : Math.max(8, w * 0.3) };
+}
+type Foot = ReturnType<typeof foot>;
+const clashes = (a: Foot, b: Foot) => { const dx = b.x - a.x, dy = b.y - a.y, along = Math.abs(dx), across = Math.abs(dy - a.slope * dx);
+  return along < (a.w + b.w) / 2 * 0.72 && across < (a.depth + b.depth) / 2; };
+/** does a thing in this spot put its foot on another thing's foot (same surface)? */
+export function clash(itemId: string, sl: string, place: Record<string, string | null>) {
+  const me = foot(itemId, sl), s = surfAt(me.x, me.y);
+  return Object.entries(place).some(([id, o]) => { if (!o || id === itemId) return false; const f = foot(id, o); return (s ? surfAt(f.x, f.y) === s : o === sl) && (o === sl || clashes(me, f)); });
+}
+/** the whole foot is on one surface the thing may go on */
+function onSurface(itemId: string, f: Foot): number {
+  const s = surfAt(f.x, f.y); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
+  // flat: the same lay-down as the drawing (Desk.tsx): its width along one slope, its height along the other
+  const r = (f.slope > 0) !== f.flip, u = r ? [0.9, 0.45] : [0.9, -0.45], v = r ? [-0.9, 0.45] : [0.9, 0.45];
+  const pts: [number, number][] = f.flat ? [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0, 0]].map(([a, b]) => [f.x + a * f.w * u[0] + b * f.h * v[0], f.y - f.h / 4 + a * f.w * u[1] + b * f.h * v[1]] as [number, number])
+    : [-0.42, -0.2, 0.2, 0.42].flatMap((a) => [[f.x + a * f.w, f.y + a * f.w * f.slope], [f.x + a * f.w, f.y + a * f.w * f.slope - 3]] as [number, number][]);
+  return pts.every(([x, y]) => surfAt(x, y) === s) ? s : 0;
+}
+/** where a thing dragged so its foot is near (x, y) can go: the nearest free spot within reach, or null */
+export function findSpot(itemId: string, x: number, y: number, place: Record<string, string | null>): string | null {
+  if (!surf) return null;
+  for (let r = 0; r <= 48; r += 4) {
+    const n = r === 0 ? 1 : Math.max(8, Math.round(r / 2));
+    for (let k = 0; k < n; k++) {
+      const px = x + Math.cos((k / n) * Math.PI * 2) * r, py = y + Math.sin((k / n) * Math.PI * 2) * r, s = surfAt(px, py);
+      if (!s) continue;
+      const probe = `${SURFACES[s][0]}@0,0`, tu = tuneOf(itemId, probe), sl = `${SURFACES[s][0]}@${Math.round(px - tu.dx)},${Math.round(py - tu.dy)}`;
+      if (onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place)) return sl;
+    }
+  }
+  return null;
+}
 export const fits = (itemId: string, slotId: string) => item(itemId).fits.includes(slot(slotId).kind);
 // a free slot for an item: its home if that's free, otherwise the first free slot it fits in
 export function freeSlot(itemId: string, place: Record<string, string | null>): string | null {
   const used = new Set(Object.values(place).filter(Boolean));
   const it = item(itemId);
-  if (it.home && !used.has(it.home)) return it.home;
-  return SLOTS.find((s) => it.fits.includes(s.kind) && !used.has(s.id))?.id ?? null;
+  if (it.home && !used.has(it.home) && !clash(itemId, it.home, place)) return it.home;
+  return SLOTS.find((s) => it.fits.includes(s.kind) && !used.has(s.id) && !clash(itemId, s.id, place))?.id ?? null;
 }
+/** a soft glow over every surface a thing may stand on, shown while it's being dragged */
+export function surfGlow(itemId: string): HTMLCanvasElement | null {
+  if (!surf) return null;
+  const kinds = item(itemId).fits, c = document.createElement('canvas'); c.width = SW; c.height = SH;
+  const x = c.getContext('2d')!, img = x.createImageData(SW, SH);
+  for (let i = 0; i < surf.length; i++) { const v = surf[i]; if (v && kinds.includes(SURFACES[v][1])) { img.data[i * 4] = 255; img.data[i * 4 + 1] = 226; img.data[i * 4 + 2] = 120; img.data[i * 4 + 3] = 120; } }
+  x.putImageData(img, 0, 0); return c;
+}
+export const freeKinds = (itemId: string) => item(itemId).fits.some((k) => k === 'desk' || k === 'upper' || k === 'shelf');

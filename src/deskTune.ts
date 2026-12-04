@@ -116,7 +116,10 @@ export const groupOf = (slot: string) => slot.replace(/^([a-z]+)-([lr]).*$/, '$1
 /** the tune for an item in a spot: its every-spot tune, then this side's (e.g. every spot on the left desk), then this spot's own */
 export function tuneOf(item: string, slot: string): Required<Tune> {
   const get = (k: string) => ({ ...BAKED[tuneKey(item, k)], ...local[tuneKey(item, k)] });
-  const t = { ...get('*'), ...get(groupOf(slot)), ...get(slot) };
+  // a spot the player chose freely ('desk-l@452,500') has no tune of its own yet: it borrows one set for a fixed spot
+  // on the same side (desk-l2 …) when that side has no whole-side tune
+  const own = slot.includes('@') ? Object.keys({ ...BAKED, ...local }).find((k) => k.startsWith(`${item}@${groupOf(slot)}`) && /\d$/.test(k)) : undefined;
+  const t = { ...get('*'), ...(own ? get(own.split('@')[1]) : {}), ...get(groupOf(slot)), ...get(slot) };
   return { k: t.k ?? 1, flip: t.flip ?? false, dx: t.dx ?? 0, dy: t.dy ?? 0, flat: t.flat ?? false };
 }
 export function setTune(item: string, slot: string | '*', t: Tune | null) {
