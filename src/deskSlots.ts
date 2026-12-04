@@ -160,15 +160,10 @@ function onSurface(itemId: string, f: Foot): number {
     : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
   const L = level(s), at = (x: number, y: number) => level(surfAt(x, y)) === L || level(surfAt(x, y - 3)) === L;   // a pixel of slack for the outline
   if (f.flat) return pts.filter(([x, y]) => at(x, y)).length >= pts.length - 1 ? s : 0;
-  // standing: the thing sits on a strip of surface along the shelf's or desk's direction (2:1), as wide as the bottom
-  // of its outline and a little deep. Its front (the lowest point of its outline) may go right up to the front edge;
-  // its back must still be on the surface, so it can't creep up the wall. The ends may hang a little past the end of
-  // a shelf (a fifth of the width). Same rule at the front and at the back.
-  const xs = f.touch.map(([x]) => x), x0 = Math.min(...xs), x1 = Math.max(...xs), cx = f.x + (x0 + x1) / 2, cy = f.y + ((x0 + x1) / 2) * f.slope;
-  const half = ((x1 - x0) / 2) * 0.6, D = Math.min(14, Math.max(6, f.w * 0.15));
-  const strip: [number, number][] = [];
-  for (const a of [-1, -0.5, 0, 0.5, 1]) for (const d of [0, D / 2, D]) strip.push([cx + a * half, cy + a * half * f.slope - d - 1]);
-  return strip.every(([x, y]) => at(x, y)) && at(f.x, f.y - 1) ? s : 0;
+  // standing: at least 70% of the bottom of its outline must be on the surface (the rest may hang over an edge),
+  // and its lowest point too (a few pixels of slack for the edge's outline)
+  const on = pts.filter(([x, y]) => at(x, y)).length;
+  return on >= pts.length * 0.7 && at(f.x, f.y - 1) ? s : 0;
 }
 /** the free spot with this thing's foot exactly at (x, y), if it fits there; else null */
 export function spotAt(itemId: string, x: number, y: number, place: Record<string, string | null>, others = feetOf(itemId, place)): string | null {
@@ -219,3 +214,4 @@ export function surfGlow(itemId: string): HTMLCanvasElement | null {
   glowCache.set(key, c); return c;
 }
 export const freeKinds = (itemId: string) => item(itemId).fits.some((k) => k === 'desk' || k === 'upper' || k === 'shelf');
+
