@@ -3,12 +3,14 @@
 // this browser (localStorage 'deskTune') and can copy them out, to be written into BAKED below for everyone.
 export interface Tune { k?: number; flip?: boolean; dx?: number; dy?: number; flat?: boolean }   // flat: lying down on the surface
 export const BAKED: Record<string, Tune> = {   // set by the player in the tuner (2026-12-02/03, incl. whole-side tunes)
-  // monitor risers, under the monitor (sized to sit under its foot)
-  'bb:riser:book_riser@riser': { k: 1.6 }, 'bb:riser:wood_riser@riser': { k: 1.5 }, 'bb:riser:fairy_riser@riser': { k: 1.5 },
-  // the cloud keycap takes the mouse's place; the sticker sheet and the fan pin are stuck on the monitor's frame
-  'bb:fav:sam@mouse': { k: 1 }, 'bb:fav:ada@*': { k: 0.6 }, 'bb:fav:kofi@*': { k: 0.6 },
+  'bb:riser:book_riser@riser': { k: 1.6 },
+  'bb:riser:wood_riser@riser': { k: 1.5 },
+  'bb:riser:fairy_riser@riser': { k: 1.5 },
+  'bb:fav:sam@mouse': { k: 1 },
+  'bb:fav:ada@*': { k: 0.6 },
+  'bb:fav:kofi@*': { k: 0.6 },
   'bb:small:film_camera@shelf-rb1': { flip: true, dx: 2, dy: 14, k: 0.7 },
-  'bb:fav:rio@*': { k: 1.6, flat: true },   // the idea notebook lies open, flat on the desk
+  'bb:fav:rio@*': { k: 1.6, flat: true },
   'bb:small:pen_cup@shelf-rt2': { k: 0.8, dx: -2, dy: 4 },
   'bb:small:sticky_notes@*': { k: 0.75, dx: 16, dy: 14 },
   'bb:wall_frame:cat_print@*': { k: 1.05, dx: 4, dy: 0 },
@@ -359,6 +361,10 @@ export const BAKED: Record<string, Tune> = {   // set by the player in the tuner
   'bb:small:cocoa@upper-l': { flip: true, k: 0.5 },
   'bb:small:cocoa@desk-r': { k: 0.55 },
   'bb:small:cocoa@upper-r': { k: 0.5 },
+  'bb:fav:kofi@mon-r': { k: 0.85, dx: 4, dy: 8 },
+  'bb:fav:kofi@mon-l': { k: 0.85, dx: -6, dy: 12 },
+  'bb:fav:ada@mon-l': { k: 0.8, dx: -8, dy: 6 },
+  'bb:fav:ada@mon-r': { k: 0.8, dx: 4, dy: 8 },
 };
 const KEY = 'deskTune';
 let local: Record<string, Tune> = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })();
@@ -396,7 +402,7 @@ export const onTune = (f: () => void) => { subs.add(f); return () => { subs.dele
 
 // ---- where each thing may go (desk / upper / shelf / wall), changed in the tuner; overrides the item's own list
 export const BAKED_FITS: Record<string, string[]> = {   // set by the player in the tuner
-  'bb:fav:rio': ['desk'],   // lies flat, so only on the desk: shelves hold things that stand up
+  'bb:fav:rio': ['desk'],
   clipboard: ['desk', 'upper'],
   'bb:small:desk_fan': ['desk', 'upper'],
   'bb:fav:priya': ['desk', 'upper'],
