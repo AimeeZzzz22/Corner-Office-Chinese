@@ -2,7 +2,8 @@
 Red = which surface (0 = nowhere): 1 desk top left arm, 2 desk top right arm, 3 desk top shelf (the raised back) left,
 4 right, 5-8 wall shelves (left top, left bottom, right top, right bottom). Found from the desk picture's own colours
 (the light wood of the tops), with the thin seam lines filled in. The middle of the desk and of its top shelf (the
-monitor and keyboard) is left out: nothing goes there."""
+monitor and keyboard) is left out of the desk top; the top shelf's corner behind the monitor is kept, and the monitor
+is cut out to monitor.png so the game can draw it over whatever stands behind it."""
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -28,9 +29,19 @@ xs = np.arange(im.shape[1])[None, :].repeat(im.shape[0], 0)
 mid = (xs >= MIDDLE[0]) & (xs < MIDDLE[1])
 left = xs < 640
 out[desk & left & ~mid] = 1; out[desk & ~left & ~mid] = 2
-out[up & left & ~mid] = 3; out[up & ~left & ~mid] = 4
+out[up & left] = 3; out[up & ~left] = 4   # the corner behind the monitor too
 lab2, n2 = ndimage.label(colour('#c9a283'))
 shelves = sorted([i for i in range(1, n2 + 1) if (lab2 == i).sum() > 800], key=lambda i: (np.where(lab2 == i)[1].mean() > 640, np.where(lab2 == i)[0].mean()))
 for k, i in enumerate(shelves): out[ndimage.binary_closing(lab2 == i, iterations=1)] = 5 + k   # lt, lb, rt, rb
 Image.fromarray(np.dstack([out, np.zeros_like(out), np.zeros_like(out), np.full_like(out, 255)]), 'RGBA').save(OUT)
 print({v: int((out == v).sum()) for v in range(1, 9)})
+
+# the monitor (body, neck, foot) on its own, drawn over things on the top shelf behind it
+MON = (584, 292, 696, 388)
+mon = Image.open(SRC).convert('RGBA').crop(MON)
+keep = Image.new('L', mon.size, 0)
+from PIL import ImageDraw
+d = ImageDraw.Draw(keep)
+for x0, y0, x1, y1 in [(584, 292, 696, 364), (628, 360, 652, 374), (612, 372, 668, 388)]:
+  d.rectangle([x0 - MON[0], y0 - MON[1], x1 - MON[0] - 1, y1 - MON[1] - 1], fill=255)
+mon.putalpha(keep); mon.save('public/assets/ob/starter/monitor.png')

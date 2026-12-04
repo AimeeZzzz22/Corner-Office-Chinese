@@ -36,12 +36,12 @@ function hangPoints(atlas: HTMLImageElement, src: [number, number, number, numbe
   let l = 0, r = w - 1; while (l < w - 1 && !on(l, row)) l++; while (r > 0 && !on(r, row)) r--;
   const out = { top, row, l, r }; hangCache.set(key, out); return out;
 }
-type Pics = { back: HTMLImageElement; front: HTMLImageElement; pet: HTMLImageElement; atlas: HTMLImageElement; items: Record<string, HTMLImageElement>; treats: Record<string, HTMLImageElement> };
+type Pics = { back: HTMLImageElement; front: HTMLImageElement; mon: HTMLImageElement; pet: HTMLImageElement; atlas: HTMLImageElement; items: Record<string, HTMLImageElement>; treats: Record<string, HTMLImageElement> };
 function usePics(pet: string): Pics {
   const ref = useRef<Pics | null>(null);
   if (!ref.current) {
     const ld = (p: string) => { const i = new Image(); i.src = A + p; return i; };
-    ref.current = { back: ld('ob/starter/back.png'), front: ld('ob/starter/front.png'), pet: ld(`ob/pets/${pet}.png`), atlas: ld('blind/items.png'), items: Object.fromEntries(ITEMS.map((i) => [i.id, ld(`ob/starter/${i.id}.png`)])),
+    ref.current = { back: ld('ob/starter/back.png'), front: ld('ob/starter/front.png'), mon: ld('ob/starter/monitor.png'), pet: ld(`ob/pets/${pet}.png`), atlas: ld('blind/items.png'), items: Object.fromEntries(ITEMS.map((i) => [i.id, ld(`ob/starter/${i.id}.png`)])),
       treats: Object.fromEntries(ALL_TREATS.map((t) => [t.key, ld(`ob/treats/${t.key}.png`)])) };
   }
   if (!ref.current.pet.src.endsWith(`${pet}.png`)) ref.current.pet.src = `${A}ob/pets/${pet}.png`;
@@ -57,7 +57,10 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
   if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
   const on = ents.filter(([, sl]) => sl).map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, ghost, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
+  // the monitor stands in the desk's corner: things on the top shelf behind it are drawn first, then it goes over them
+  let monDone = false; const mon = () => { if (!monDone && pics.mon.complete) x.drawImage(pics.mon, 584, 292); monDone = true; };
   for (const { it, at, lean, tu, right, ghost } of on) {
+    if (at[1] > 388) mon();
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
     // turned the other way: mirror it about its own middle
     if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
@@ -90,7 +93,7 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     x.drawImage(im, bx, by, it.box[2], it.box[3], at[0] - bw / 2, at[1] - bh, bw, bh);
     if (tu.flip) x.restore();
   }
-  x.globalAlpha = 1;
+  x.globalAlpha = 1; mon();
   // today's treats sit in free spots on the desk (at most two are shown)
   const used = new Set(Object.values(place).filter(Boolean));
   const free = ['desk-l2', 'desk-r2', 'desk-l1', 'desk-r3', 'desk-l3', 'desk-r1'].filter((id) => !used.has(id));
