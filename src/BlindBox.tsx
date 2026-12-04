@@ -1,3 +1,4 @@
+import { DEV } from './data';
 import { gEmit } from './Guide';
 import { useEffect, useRef, useState } from 'react';
 import { Save } from './state';
@@ -177,8 +178,8 @@ export function BlindBoxTab({ s, up, close }: { s: Save; up: (p: Partial<Save>) 
               <button className="bb-x small" onClick={() => setSwapFor(null)} aria-label={t('Close', '关闭')}>✕</button></div>}
           </div>
         </div>
-        {/* test controls, only on this page */}
-        <div className="bb-test">
+        {/* test controls, only on this page and only in developer mode */}
+        {DEV && <div className="bb-test">
           <b>{t('Test controls', '测试按钮')}</b>
           <button className="chip" onClick={() => { tap(); work(15); }}>{t('+15 min of finished work', '+15 分钟已完成的工作')}</button>
           <button className="chip" onClick={() => { tap(); work(60); }}>{t('+1 hour of finished work', '+1 小时已完成的工作')}</button>
@@ -187,7 +188,7 @@ export function BlindBoxTab({ s, up, close }: { s: Save; up: (p: Partial<Save>) 
           <button className="chip" onClick={() => simulate(1000)}>{t('Check the odds (1,000 free draws)', '检查概率（免费抽 1000 次）')}</button>
           <button className="chip" onClick={() => { tap(); up({ pack: {}, blind: { mins: 0, ready: 0, day: '', earned: 0 } }); setSim(null); }}>{t('Start over', '重新开始')}</button>
           {sim && <span className="bb-sim">{TIER.normal.label} {(sim.normal / 10).toFixed(1)}% · {TIER.cute.label} {(sim.cute / 10).toFixed(1)}% · {TIER.secret.label} {(sim.secret / 10).toFixed(1)}%</span>}
-        </div>
+        </div>}
       {opening && <Opening got={opening} again={canOpen} againN={howMany} next={() => { setOpening(null); setWantNext(true); }} done={() => setOpening(null)} />}
     </>
   );
