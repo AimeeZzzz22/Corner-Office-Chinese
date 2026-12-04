@@ -160,14 +160,15 @@ function onSurface(itemId: string, f: Foot): number {
     : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
   const L = level(s), at = (x: number, y: number) => level(surfAt(x, y)) === L || level(surfAt(x, y - 3)) === L;   // a pixel of slack for the outline
   if (f.flat) return pts.filter(([x, y]) => at(x, y)).length >= pts.length - 1 ? s : 0;
-  // standing: the player places things where they like, right up to an edge. Half the bottom outline on the surface is
-  // enough (the rest may hang over the front or back, as a box deeper than a shelf would), and the middle of the thing
-  // must be over it (it may stick out past the end of a shelf by up to a fifth of its width on either side)
-  const on = pts.filter(([x, y]) => at(x, y)).length;
-  const xs = pts.map(([x]) => x), x0 = Math.min(...xs), x1 = Math.max(...xs), cut = (x1 - x0) * 0.2;
-  const ends = [x0 + cut, x1 - cut].every((ex) => { const ey = f.y + (ex - f.x) * f.slope;
-    for (let d = 0; d <= 24; d += 2) if (at(ex, ey - d) || at(ex, ey + d)) return true; return false; });
-  return on >= pts.length * 0.5 && ends ? s : 0;
+  // standing: the thing sits on a strip of surface along the shelf's or desk's direction (2:1), as wide as the bottom
+  // of its outline and a little deep. Its front (the lowest point of its outline) may go right up to the front edge;
+  // its back must still be on the surface, so it can't creep up the wall. The ends may hang a little past the end of
+  // a shelf (a fifth of the width). Same rule at the front and at the back.
+  const xs = f.touch.map(([x]) => x), x0 = Math.min(...xs), x1 = Math.max(...xs), cx = f.x + (x0 + x1) / 2, cy = f.y + ((x0 + x1) / 2) * f.slope;
+  const half = ((x1 - x0) / 2) * 0.6, D = Math.min(14, Math.max(6, f.w * 0.15));
+  const strip: [number, number][] = [];
+  for (const a of [-1, -0.5, 0, 0.5, 1]) for (const d of [0, D / 2, D]) strip.push([cx + a * half, cy + a * half * f.slope - d - 1]);
+  return strip.every(([x, y]) => at(x, y)) && at(f.x, f.y - 1) ? s : 0;
 }
 /** the free spot with this thing's foot exactly at (x, y), if it fits there; else null */
 export function spotAt(itemId: string, x: number, y: number, place: Record<string, string | null>, others = feetOf(itemId, place)): string | null {
