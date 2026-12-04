@@ -151,23 +151,28 @@ type Others = { o: string; f: Foot; s: number }[];
 /** everything else's foot, worked out once (dragging tries many spots against the same desk) */
 export const feetOf = (itemId: string, place: Record<string, string | null>): Others =>
   Object.entries(place).filter(([id, o]) => o && id !== itemId).map(([id, o]) => { const f = foot(id, o!); return { o: o!, f, s: surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4) }; });
+const FRONT = 9, BACK = 14;   // how far out over a front edge a thing may stand, and how far it keeps off a back edge
 /** every touching point of the outline is on one surface the thing may go on */
 function onSurface(itemId: string, f: Foot): number {
-  const s = surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
+  const s = surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4) || surfAt(f.x, f.y - FRONT); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
   // flat: the same lay-down as the drawing (Desk.tsx): its width along one slope, its height along the other
   const r = (f.slope > 0) !== f.flip, u = r ? [0.9, 0.45] : [0.9, -0.45], v = r ? [-0.9, 0.45] : [0.9, 0.45];
   const pts: [number, number][] = f.flat ? [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0, 0]].map(([a, b]) => [f.x + a * f.w * u[0] + b * f.h * v[0], f.y - f.h / 4 + a * f.w * u[1] + b * f.h * v[1]] as [number, number])
     : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
-  const L = level(s), at = (x: number, y: number) => level(surfAt(x, y)) === L || level(surfAt(x, y - 3)) === L;   // a pixel of slack for the outline
+  const L = level(s), on1 = (x: number, y: number) => level(surfAt(x, y)) === L;
+  // the front edge has slack: a thing may stand a few pixels out over it
+  const at = (x: number, y: number) => on1(x, y) || on1(x, y - 4) || on1(x, y - FRONT);
   if (f.flat) return pts.filter(([x, y]) => at(x, y)).length >= pts.length - 1 ? s : 0;
   // standing: at least 70% of the bottom of its outline must be on the surface (the rest may hang over an edge),
   // and its lowest point too (a few pixels of slack for the edge's outline)
+  // and it keeps a little way off the back edge (BACK pixels of surface behind its lowest point), so it doesn't
+  // look pushed into the wall
   const on = pts.filter(([x, y]) => at(x, y)).length;
-  return on >= pts.length * 0.7 && at(f.x, f.y - 1) ? s : 0;
+  return on >= pts.length * 0.7 && at(f.x, f.y - 1) && on1(f.x, f.y - BACK) ? s : 0;
 }
 /** the free spot with this thing's foot exactly at (x, y), if it fits there; else null */
 export function spotAt(itemId: string, x: number, y: number, place: Record<string, string | null>, others = feetOf(itemId, place)): string | null {
-  const s = surfAt(x, y - 1) || surfAt(x, y - 4); if (!s) return null;
+  const s = surfAt(x, y - 1) || surfAt(x, y - 4) || surfAt(x, y - FRONT); if (!s) return null;
   const sl = `${SURFACES[s][0]}@${Math.round(x)},${Math.round(y)}`;
   return onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place, others) ? sl : null;
 }
@@ -214,4 +219,5 @@ export function surfGlow(itemId: string): HTMLCanvasElement | null {
   glowCache.set(key, c); return c;
 }
 export const freeKinds = (itemId: string) => item(itemId).fits.some((k) => k === 'desk' || k === 'upper' || k === 'shelf');
+
 
