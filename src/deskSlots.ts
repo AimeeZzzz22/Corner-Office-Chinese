@@ -113,51 +113,69 @@ export const surfAt = (x: number, y: number) => (surf && x >= 0 && y >= 0 && x <
 export const isFree = (sl: string) => sl.includes('@');
 const freeSpot = (id: string): Slot => { const [s, xy] = id.split('@'), [x, y] = xy.split(',').map(Number); return { id, kind: SURFACES.find(([n]) => n === s)?.[1] ?? 'desk', at: [x, y] }; };
 export const slot = (id: string) => (isFree(id) ? freeSpot(id) : SLOTS.find((s) => s.id === id)!);
-/** a thing's foot in a spot: where it touches the surface (after its tune), how wide, and which way the surface runs */
+// Each thing's real outline decides where it touches the surface: the lowest drawn pixel of each column of its picture
+// (Desk.tsx reads them from the pictures and hands them over with setProfile). u, v run 0-1 across and down the box;
+// pad is the empty strip under the drawing, so a freely placed thing stands with its visible bottom on the spot.
+export interface Profile { pts: [number, number][]; pad: number }
+const PROFILE = new Map<string, Profile>();
+export const setProfile = (id: string, p: Profile) => PROFILE.set(id, p);
+export const hasProfile = (id: string) => PROFILE.has(id);
+/** a thing's foot in a spot: where it touches the surface (after its tune), how wide, and which way the surface runs.
+ *  In a free spot ('desk-l@x,y') x,y is the visible bottom itself, so the slot-era nudges (dx, dy) don't apply. */
 export function foot(itemId: string, sl: string) {
-  const tu = tuneOf(itemId, sl), at = slot(sl).at, [, , bw, bh] = item(itemId).box;
-  const w = bw * tu.k, h = bh * tu.k, slope = groupOf(sl).endsWith('-l') ? -0.5 : 0.5;
-  return { x: at[0] + tu.dx, y: at[1] + tu.dy, w, h, flat: tu.flat, flip: tu.flip, slope, depth: tu.flat ? h * 0.55 : Math.max(8, w * 0.3) };
+  const tu = tuneOf(itemId, sl), at = slot(sl).at, [, , bw, bh] = item(itemId).box, free = isFree(sl);
+  const w = bw * tu.k, h = bh * tu.k, slope = groupOf(sl).endsWith('-l') ? -0.5 : 0.5, pr = PROFILE.get(itemId);
+  const x = free ? at[0] : at[0] + tu.dx, y = free ? at[1] : at[1] + tu.dy;
+  // the part of the outline that touches: its bottom fifth (a round thing's sides don't count)
+  const vis = 1 - (pr?.pad ?? 0), touch = (pr?.pts ?? [[0.1, 1], [0.5, 1], [0.9, 1]]).filter(([, v]) => v >= vis - Math.max(0.2 * vis, 4 / Math.max(h, 1)));
+  const us = touch.map(([u]) => (tu.flip ? 1 - u : u)), span = us.length ? (Math.max(...us) - Math.min(...us)) * w : w * 0.6;
+  return { x, y, w, h, flat: tu.flat, flip: tu.flip, slope, free, vis, touch: touch.map(([u, v]) => [(tu.flip ? 0.5 - u : u - 0.5) * w, (v - vis) * h] as [number, number]),
+    span: Math.max(span, 10), mid: us.length ? ((Math.max(...us) + Math.min(...us)) / 2 - 0.5) * w : 0, depth: tu.flat ? h * 0.55 : Math.max(8, w * 0.3) };
+}
+/** where the picture's box-bottom goes when drawing a thing in a spot */
+export function drawAt(itemId: string, sl: string): [number, number] {
+  const f = foot(itemId, sl);
+  return f.free && !f.flat ? [f.x, f.y + (1 - f.vis) * f.h] : [f.x, f.y];
 }
 type Foot = ReturnType<typeof foot>;
-const clashes = (a: Foot, b: Foot) => { const dx = b.x - a.x, dy = b.y - a.y, along = Math.abs(dx), across = Math.abs(dy - a.slope * dx);
-  return along < (a.w + b.w) / 2 * 0.72 && across < (a.depth + b.depth) / 2; };
+const clashes = (a: Foot, b: Foot) => { const ax = a.x + a.mid, bx = b.x + b.mid, dx = bx - ax, dy = b.y - a.y, along = Math.abs(dx), across = Math.abs(dy - a.slope * dx);
+  return along < (a.span + b.span) / 2 && across < (a.depth + b.depth) / 2; };
 /** does a thing in this spot put its foot on another thing's foot (same surface)? */
 export function clash(itemId: string, sl: string, place: Record<string, string | null>, others?: Others) {
-  const me = foot(itemId, sl), s = surfAt(me.x, me.y);
+  const me = foot(itemId, sl), s = surfAt(me.x, me.y - 1);
   return (others ?? feetOf(itemId, place)).some(({ o, f, s: fs }) => (s ? fs === s : o === sl) && (o === sl || clashes(me, f)));
 }
 type Others = { o: string; f: Foot; s: number }[];
 /** everything else's foot, worked out once (dragging tries many spots against the same desk) */
 export const feetOf = (itemId: string, place: Record<string, string | null>): Others =>
-  Object.entries(place).filter(([id, o]) => o && id !== itemId).map(([id, o]) => { const f = foot(id, o!); return { o: o!, f, s: surfAt(f.x, f.y) }; });
-/** the whole foot is on one surface the thing may go on */
+  Object.entries(place).filter(([id, o]) => o && id !== itemId).map(([id, o]) => { const f = foot(id, o!); return { o: o!, f, s: surfAt(f.x, f.y - 1) }; });
+/** every touching point of the outline is on one surface the thing may go on */
 function onSurface(itemId: string, f: Foot): number {
-  const s = surfAt(f.x, f.y); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
+  const s = surfAt(f.x, f.y - 1); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
   // flat: the same lay-down as the drawing (Desk.tsx): its width along one slope, its height along the other
   const r = (f.slope > 0) !== f.flip, u = r ? [0.9, 0.45] : [0.9, -0.45], v = r ? [-0.9, 0.45] : [0.9, 0.45];
   const pts: [number, number][] = f.flat ? [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0, 0]].map(([a, b]) => [f.x + a * f.w * u[0] + b * f.h * v[0], f.y - f.h / 4 + a * f.w * u[1] + b * f.h * v[1]] as [number, number])
-    : [-0.42, -0.2, 0.2, 0.42].flatMap((a) => [[f.x + a * f.w, f.y + a * f.w * f.slope], [f.x + a * f.w, f.y + a * f.w * f.slope - 3]] as [number, number][]);
+    : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
   return pts.every(([x, y]) => surfAt(x, y) === s) ? s : 0;
 }
-/** where a thing dragged so its foot is near (x, y) can go: the nearest free spot within reach, or null */
-export function findSpot(itemId: string, x: number, y: number, place: Record<string, string | null>, prev?: string | null): string | null {
+/** the free spot with this thing's foot exactly at (x, y), if it fits there; else null */
+export function spotAt(itemId: string, x: number, y: number, place: Record<string, string | null>, others = feetOf(itemId, place)): string | null {
+  const s = surfAt(x, y - 1); if (!s) return null;
+  const sl = `${SURFACES[s][0]}@${Math.round(x)},${Math.round(y)}`;
+  return onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place, others) ? sl : null;
+}
+/** the spot under the pointer while dragging, fitting or not (to draw where it is, in red when it can't go there) */
+export function spotUnder(x: number, y: number): string {
+  const s = surfAt(x, y - 1);
+  return `${s ? SURFACES[s][0] : x < 640 ? 'desk-l' : 'desk-r'}@${Math.round(x)},${Math.round(y)}`;
+}
+/** letting go: right there if it fits, else the nearest spot that does within a short reach, else null */
+export function findSpot(itemId: string, x: number, y: number, place: Record<string, string | null>): string | null {
   if (!surf) return null;
   const others = feetOf(itemId, place);
-  // steady while dragging: if the exact spot under the pointer won't do, stay where it last fitted as long as that's
-  // still close, instead of hopping between nearby spots every pixel (that hopping looked like flashing)
-  if (prev) { const f = foot(itemId, prev), s0 = surfAt(x, y);
-    const exact = s0 ? (() => { const tu = tuneOf(itemId, `${SURFACES[s0][0]}@0,0`), sl = `${SURFACES[s0][0]}@${Math.round(x - tu.dx)},${Math.round(y - tu.dy)}`; return onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place, others) ? sl : null; })() : null;
-    if (exact) return exact;
-    if (Math.hypot(f.x - x, f.y - y) < 36) return prev; }
-  for (let r = 0; r <= 48; r += 4) {
-    const n = r === 0 ? 1 : Math.max(8, Math.round(r / 2));
-    for (let k = 0; k < n; k++) {
-      const px = x + Math.cos((k / n) * Math.PI * 2) * r, py = y + Math.sin((k / n) * Math.PI * 2) * r, s = surfAt(px, py);
-      if (!s) continue;
-      const probe = `${SURFACES[s][0]}@0,0`, tu = tuneOf(itemId, probe), sl = `${SURFACES[s][0]}@${Math.round(px - tu.dx)},${Math.round(py - tu.dy)}`;
-      if (onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place, others)) return sl;
-    }
+  for (let r = 0; r <= 16; r += 2) {
+    const n = r === 0 ? 1 : Math.max(8, r * 2);
+    for (let k = 0; k < n; k++) { const sl = spotAt(itemId, x + Math.cos((k / n) * Math.PI * 2) * r, y + Math.sin((k / n) * Math.PI * 2) * r, place, others); if (sl) return sl; }
   }
   return null;
 }

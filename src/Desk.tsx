@@ -5,7 +5,7 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, findSpot, clash, feetOf, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
+import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
@@ -47,7 +47,19 @@ function usePics(pet: string): Pics {
   if (!ref.current.pet.src.endsWith(`${pet}.png`)) ref.current.pet.src = `${A}ob/pets/${pet}.png`;
   return ref.current;
 }
-function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string } | null; glow?: HTMLCanvasElement | null } = {}) {
+// read a thing's outline from its picture: per column, the lowest drawn pixel (see deskSlots Profile)
+const profCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+function readProfile(pics: Pics, id: string) {
+  const it = item(id); let im: HTMLImageElement | undefined, r: number[];
+  if (it.src) { im = pics.atlas; r = it.src; } else { im = pics.items[id]; r = it.box; }
+  if (!im?.complete || !im.naturalWidth || !profCanvas) return;
+  const [sx, sy, w, h] = r; profCanvas.width = w; profCanvas.height = h;
+  const c = profCanvas.getContext('2d', { willReadFrequently: true })!; c.clearRect(0, 0, w, h); c.drawImage(im, sx, sy, w, h, 0, 0, w, h);
+  const d = c.getImageData(0, 0, w, h).data, pts: [number, number][] = []; let low = 0;
+  for (let x = 0; x < w; x++) { for (let y = h - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 40) { pts.push([(x + 0.5) / w, (y + 1) / h]); low = Math.max(low, y + 1); break; } }
+  if (pts.length) setProfile(id, { pts, pad: 1 - low / h });
+}
+function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string; bad?: boolean } | null; glow?: HTMLCanvasElement | null } = {}) {
   // start every frame from a clean slate: a mirror or flat-lay left switched on (say a frame cut short while pictures
   // load) would otherwise build up and slide the whole desk off to one side
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
@@ -56,7 +68,8 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   if (opts.glow) x.drawImage(opts.glow, 0, 0);   // dragging: where it may stand
   const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
   if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
-  const on = ents.filter(([, sl]) => sl).map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!), a0 = slot(sl!).at; return { it: item(id), tu, ghost, at: [a0[0] + tu.dx, a0[1] + tu.dy] as [number, number], lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
+  for (const [id] of ents) if (!hasProfile(id)) readProfile(pics, id);   // each thing's outline, once its picture is in
+  const on = ents.filter(([, sl]) => sl).map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!); return { it: item(id), tu, ghost, at: drawAt(id, sl!), lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
   // the monitor stands in the desk's corner: things on the top shelf behind it are drawn first, then it goes over them
   let monDone = false; const mon = () => { if (!monDone && pics.mon.complete) x.drawImage(pics.mon, 584, 292); monDone = true; };
   for (const { it, at, lean, tu, right, ghost } of on) {
@@ -64,7 +77,9 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
     // turned the other way: mirror it about its own middle
     if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
-    x.globalAlpha = ghost ? 0.9 : opts.lifted === it.id ? (opts.preview ? 0 : 0.25) : 1;
+    const bad = ghost && opts.preview?.bad;   // can't go here: faded and reddish
+    x.globalAlpha = bad ? 0.45 : ghost ? 0.95 : opts.lifted === it.id ? (opts.preview ? 0 : 0.25) : 1;
+    x.filter = bad ? 'sepia(1) saturate(6) hue-rotate(-40deg)' : 'none';
     if (it.src) {   // from a blind pack or the shop; a picture on the wall slants with the wall (2:1, like the shelves)
       if (!pics.atlas.complete) { if (tu.flip) x.restore(); continue; }   // not loaded yet: undo the mirror before moving on
       if (lean) {
@@ -93,7 +108,7 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     x.drawImage(im, bx, by, it.box[2], it.box[3], at[0] - bw / 2, at[1] - bh, bw, bh);
     if (tu.flip) x.restore();
   }
-  x.globalAlpha = 1; mon();
+  x.globalAlpha = 1; x.filter = 'none'; mon();
   // today's treats sit in free spots on the desk (at most two are shown)
   const used = new Set(Object.values(place).filter(Boolean));
   const free = ['desk-l2', 'desk-r2', 'desk-l1', 'desk-r3', 'desk-l3', 'desk-r1'].filter((id) => !used.has(id));
@@ -127,7 +142,7 @@ export function WorkScene({ sheet, pet, place, treats = [] }: { sheet: HTMLCanva
 // ---------------- the player's own desk, seen from behind the chair ----------------
 // mode 'gifts': first day, the starter things are still wrapped. 'desk': sat at the desk in free time.
 // 'still': just the picture, behind another screen.
-interface Held { id: string; from: string | null; px: number; py: number; ox: number; oy: number; sx: number; sy: number; dragging: boolean; cand?: string | null }
+interface Held { id: string; from: string | null; px: number; py: number; ox: number; oy: number; sx: number; sy: number; dragging: boolean; cand?: string | null; show?: string | null }
 export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   s: Save; sheet: HTMLCanvasElement | null; up: (p: Partial<Save>) => void; mode: 'gifts' | 'desk' | 'still'; openPc?: () => void; leave?: () => void;
 }) {
@@ -166,7 +181,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   const st = useRef({ place, held, sheet, glow, treats: treatsToday(s.treats).have }); st.current = { place, held, sheet, glow, treats: treatsToday(s.treats).have };
   useEffect(() => {
     const cv = ref.current!, x = cv.getContext('2d')!; x.imageSmoothingEnabled = false; let raf = 0; const t0 = performance.now();
-    const draw = (now: number) => { const { place, held, sheet, treats, glow } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { lifted: held?.dragging ? held.id : null, treats, glow, preview: held?.dragging && held.cand ? { id: held.id, sl: held.cand } : null }); raf = requestAnimationFrame(draw); };
+    const draw = (now: number) => { const { place, held, sheet, treats, glow } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { lifted: held?.dragging ? held.id : null, treats, glow, preview: held?.dragging && held.show ? { id: held.id, sl: held.show, bad: !held.cand } : null }); raf = requestAnimationFrame(draw); };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, []);
 
@@ -174,31 +189,34 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   const used = new Set(Object.values(place).filter(Boolean) as string[]);
   const openSlots = (id: string, from: string | null) => { const others = feetOf(id, place); return SLOTS.filter((sl) => fits(id, sl.id) && (sl.id === from || (!used.has(sl.id) && !clash(id, sl.id, place, others)))); };
   // the spot a dragged thing would land on: anywhere its foot fits on a surface (desk, its top shelf, wall shelves)
-  const candFor = (id: string, ax: number, ay: number, prev?: string | null) => (freeKinds(id) ? findSpot(id, ax, ay, { ...place, [id]: null }, prev) : null);
+  // free things (desk, its top shelf, wall shelves) follow the pointer exactly: drawn where they are, red where they can't go
+  const candFor = (id: string, ax: number, ay: number) => (freeKinds(id) ? spotAt(id, ax, ay, { ...place, [id]: null }) : null);
   const putAt = (id: string, sl: string | null) => { up({ place: { ...place, [id]: sl } }); play(sl ? 'coin' : 'ui_tap', sl ? 0.25 : 0.4); };
 
   // pick up an item on the desk (or from the storage drawer) and drag it to an open spot
   const hitItem = (dx: number, dy: number) => {
-    const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => ({ id, sl: sl!, at: slot(sl!).at })).sort((a, b) => b.at[1] - a.at[1]);
-    return on.find(({ id, at, sl }) => { const tu = tuneOf(id, sl), bw = item(id).box[2] * tu.k, bh = item(id).box[3] * tu.k, cx = at[0] + tu.dx, cy = at[1] + tu.dy + (tu.flat ? bh / 2 : 0); return dx > cx - bw / 2 - 6 && dx < cx + bw / 2 + 6 && dy > cy - bh - 6 && dy < cy + 4; });
+    const on = Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => ({ id, sl: sl!, at: drawAt(id, sl!) })).sort((a, b) => b.at[1] - a.at[1]);
+    return on.find(({ id, at, sl }) => { const tu = tuneOf(id, sl), bw = item(id).box[2] * tu.k, bh = item(id).box[3] * tu.k, cx = at[0], cy = at[1] + (tu.flat ? bh / 2 : 0); return dx > cx - bw / 2 - 6 && dx < cx + bw / 2 + 6 && dy > cy - bh - 6 && dy < cy + 4; });
   };
   const down = (e: React.PointerEvent) => {
     if (!live || open) return;
     const [dx, dy] = toDesk(e.clientX, e.clientY), hit = hitItem(dx, dy);
     if (!hit) { setMenuFor(null); setPlacing(null); return; }
     setMenuFor(null); setPlacing(null);
-    setHeld({ id: hit.id, from: place[hit.id], px: dx, py: dy, ox: hit.at[0] - dx, oy: hit.at[1] - dy, sx: e.clientX, sy: e.clientY, dragging: false });
+    const f0 = foot(hit.id, hit.sl);
+    setHeld({ id: hit.id, from: place[hit.id], px: dx, py: dy, ox: f0.x - dx, oy: f0.y - dy, sx: e.clientX, sy: e.clientY, dragging: false });
   };
   const fromDrawer = (id: string, e: React.PointerEvent) => {
     e.stopPropagation(); const [dx, dy] = toDesk(e.clientX, e.clientY), [, , , bh] = item(id).box;
-    setMenuFor(null); setPlacing(null); setHeld({ id, from: null, px: dx, py: dy, ox: 0, oy: bh / 2, sx: e.clientX, sy: e.clientY, dragging: false });
+    setMenuFor(null); setPlacing(null); setHeld({ id, from: null, px: dx, py: dy, ox: 0, oy: bh * tuneOf(id, 'desk-l@0,0').k * 0.45, sx: e.clientX, sy: e.clientY, dragging: false });
   };
   useEffect(() => {
     if (!held) return;
     if (!held.dragging) candRef.current = null;
     const move = (e: PointerEvent) => {
       const [dx, dy] = toDesk(e.clientX, e.clientY);
-      setHeld((h) => { if (!h) return h; const cand = candFor(h.id, dx + h.ox, dy + h.oy, h.cand); candRef.current = cand; return { ...h, px: dx, py: dy, dragging: h.dragging || Math.hypot(e.clientX - h.sx, e.clientY - h.sy) > 6, cand }; });
+      setHeld((h) => { if (!h) return h; const fx = dx + h.ox, fy = dy + h.oy, cand = candFor(h.id, fx, fy); candRef.current = cand;
+        return { ...h, px: dx, py: dy, dragging: h.dragging || Math.hypot(e.clientX - h.sx, e.clientY - h.sy) > 6, cand, show: freeKinds(h.id) ? cand ?? spotUnder(fx, fy) : null }; });
     };
     const upH = (e: PointerEvent) => {
       const h = held; setHeld(null);
@@ -207,7 +225,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
         tap(); return;
       }
       if ((document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('.desk-storage')) { putAt(h.id, null); step(2); return; }   // dropped on the backpack
-      const [dx, dy] = toDesk(e.clientX, e.clientY), ax = dx + h.ox, ay = dy + h.oy, cand = candRef.current ?? candFor(h.id, ax, ay);   // land exactly where it was shown
+      const [dx, dy] = toDesk(e.clientX, e.clientY), ax = dx + h.ox, ay = dy + h.oy, cand = candRef.current ?? (freeKinds(h.id) ? findSpot(h.id, ax, ay, { ...place, [h.id]: null }) : null);   // right where it was shown, or just beside it
       if (cand) { putAt(h.id, cand); if (!h.from) setDrawer(false); step(2); return; }
       let best: string | null = null, bd = 80;
       for (const sl of openSlots(h.id, h.from).filter((x) => x.kind === 'wall' || x.kind === 'pet')) {   // walls and beside the pet keep their set spots
@@ -262,7 +280,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
           </div>); })()}
         {mode === 'gifts' && all && (tut === 0 || tut === 2) && !held && !menuFor && !placing && Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => {
           const at = slot(sl!).at, [, , bw, bh] = item(id).box; return <span key={id} className="tut-ring" style={{ ...pct(at[0], at[1] - bh / 2), width: `${((bw + 30) / W) * 100}%`, height: `${((bh + 30) / H) * 100}%` }} />; })}
-        {held?.dragging && !held.cand && (() => { const [, , bw, bh] = item(held.id).box, k = 100 / W; return (
+        {held?.dragging && !freeKinds(held.id) && (() => { const [, , bw, bh] = item(held.id).box, k = 100 / W; return (
           <span className={`item-ghost${freeKinds(held.id) ? ' nope' : ''}`} style={{ ...pct(held.px + held.ox - bw / 2, held.py + held.oy - bh), width: `${bw * k}%`, height: `${(bh / H) * 100}%` }}>
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
