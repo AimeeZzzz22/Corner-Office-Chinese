@@ -5,7 +5,7 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, riserLift, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
+import { SWAP_KINDS, setMonLift, ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, riserLift, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
@@ -52,6 +52,8 @@ const isLamp = (id: string) => id === 'lamp' || id.startsWith('bb:lamp:');
 const BEAM_LAMPS = new Set(['lamp']);   // lamps that shine down (a shade over a bulb); the rest glow all round
 // read a thing's outline from its picture: per column, the lowest drawn pixel (see deskSlots Profile)
 const profCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+// spots that are set places (not free on a surface): you drop a thing onto one of them
+const SET_SPOT: string[] = ['wall', 'pet', 'riser', 'mouse', 'monitor'];
 function readProfile(pics: Pics, id: string) {
   const it = item(id); let im: HTMLImageElement | undefined, r: number[];
   if (it.src) { im = pics.atlas; r = it.src; } else { im = pics.items[id]; r = it.box; }
@@ -59,7 +61,12 @@ function readProfile(pics: Pics, id: string) {
   const [sx, sy, w, h] = r; profCanvas.width = w; profCanvas.height = h;
   const c = profCanvas.getContext('2d', { willReadFrequently: true })!; c.clearRect(0, 0, w, h); c.drawImage(im, sx, sy, w, h, 0, 0, w, h);
   const d = c.getImageData(0, 0, w, h).data, pts: [number, number][] = []; let low = 0;
-  for (let x = 0; x < w; x++) { for (let y = h - 1; y >= 0; y--) if (d[(y * w + x) * 4 + 3] > 40) { pts.push([(x + 0.5) / w, (y + 1) / h]); low = Math.max(low, y + 1); break; } }
+  // a trailing plant stands on its pot: its vines hang down over the edge and may cover what's below, so only the pot
+  // (the pixels that aren't leaf green) counts as its bottom
+  const trail = /^bb:trailing:/.test(id), leaf = (i: number) => d[i + 1] > d[i] + 8 && d[i + 1] >= d[i + 2];
+  let potLow = h;
+  if (trail) { for (let y = h - 1; y >= 0; y--) { let n = 0; for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 40 && !leaf(i)) n++; } if (n >= 3) { potLow = y + 1; break; } } }
+  for (let x = 0; x < w; x++) { for (let y = potLow - 1; y >= 0; y--) { const i = (y * w + x) * 4; if (d[i + 3] > 40 && !(trail && leaf(i))) { pts.push([(x + 0.5) / w, (y + 1) / h]); low = Math.max(low, y + 1); break; } } }
   // a lamp's lit part: the brightest fifth of its pixels (the shade, the globe, the glowing wax); where and what colour
   let glow: Profile['glow'];
   if (isLamp(id)) {
@@ -82,18 +89,23 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   // a riser under the monitor lifts it: the desk is drawn without the monitor, then the riser, then the monitor on top
   const rz = riserLift(place);
   if (rz ? pics.backNoMon.complete : pics.back.complete) x.drawImage(rz ? pics.backNoMon : pics.back, 0, 0);
+  setMonLift(rz && opts.lifted !== rz.id ? rz.lift : 0);   // what's stuck on the monitor goes up with it
   if (opts.glow) { x.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4) ** 2; x.drawImage(opts.glow, 0, 0); x.globalAlpha = 1; }   // dragging: a pulsing ring round every surface it may stand on
   const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
   if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
   for (const [id] of ents) if (!hasProfile(id)) readProfile(pics, id);   // each thing's outline, once its picture is in
-  const on = ents.filter(([, sl]) => sl && sl !== 'riser').map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!); return { it: item(id), tu, ghost, at: drawAt(id, sl!), lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
+  // the cloud keycap takes the mouse's place: the desk's own mouse is painted over (it sits on plain desk)
+  if (ents.some(([id, sl, g]) => sl === 'mouse' && (g || opts.lifted !== id))) { x.fillStyle = '#e2c79c'; x.fillRect(690, 402, 38, 24); }
+  const on = ents.filter(([, sl]) => sl && sl !== 'riser').map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!); return { it: item(id), tu, ghost, at: drawAt(id, sl!), lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r'), kind: slot(sl!).kind }; })
+    // drawn back to front; the top shelf is all behind the monitor, and what's stuck on the monitor goes right after it
+    .map((e) => ({ ...e, z: e.kind === 'monitor' ? 388.5 : e.kind === 'upper' ? Math.min(e.at[1], 388) : e.at[1] })).sort((a, b) => a.z - b.z);
   // the monitor stands in the desk's corner: things on the top shelf behind it are drawn first, then it goes over them
   let monDone = false; const mon = () => { if (monDone) return; monDone = true; x.save(); x.globalAlpha = 1; x.filter = 'none';
     if (rz) { const it = item(rz.id), tu = tuneOf(rz.id, 'riser'), [ax, ay] = drawAt(rz.id, 'riser'), bw = it.box[2] * tu.k, bh = it.box[3] * tu.k;   // the riser, then the monitor on it
       if (it.src && pics.atlas.complete) { if (tu.flip) { x.translate(ax * 2, 0); x.scale(-1, 1); } x.globalAlpha = opts.lifted === rz.id ? 0.25 : 1; x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], ax - bw / 2, ay - bh, bw, bh); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; } }
     if (pics.mon.complete) x.drawImage(pics.mon, 584, 292 - (rz && opts.lifted !== rz.id ? rz.lift : 0)); x.restore(); };
-  for (const { it, at, lean, tu, right, ghost } of on) {
-    if (at[1] > 388) mon();
+  for (const { it, at, lean, tu, right, ghost, z } of on) {
+    if (z > 388) mon();
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
     // turned the other way: mirror it about its own middle
     if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
@@ -235,14 +247,17 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, []);
 
+  const stuckRef = useRef(false);   // pressed on a sticker on the monitor: pick it up, don't open the computer
   const toDesk = (cx: number, cy: number) => { const r = stage.current!.getBoundingClientRect(); return [((cx - r.left) / r.width) * W, ((cy - r.top) / r.height) * H] as const; };
   const used = new Set(Object.values(place).filter(Boolean) as string[]);
-  const openSlots = (id: string, from: string | null) => { const others = feetOf(id, place); return SLOTS.filter((sl) => fits(id, sl.id) && (sl.id === from || (!used.has(sl.id) && !clash(id, sl.id, place, others)))); };
+  const openSlots = (id: string, from: string | null) => { const others = feetOf(id, place); return SLOTS.filter((sl) => fits(id, sl.id) && (sl.id === from || SWAP_KINDS.includes(sl.kind) || (!used.has(sl.id) && !clash(id, sl.id, place, others)))); };
   // the spot a dragged thing would land on: anywhere its foot fits on a surface (desk, its top shelf, wall shelves)
   // free things (desk, its top shelf, wall shelves) follow the pointer exactly: drawn where they are, red where they can't go
   // (or, a hair off a surface's edge, the nearest spot that fits — what letting go would do)
   const candFor = (id: string, ax: number, ay: number) => (freeKinds(id) ? findSpot(id, ax, ay, { ...place, [id]: null }) : null);
-  const putAt = (id: string, sl: string | null) => { up({ place: { ...place, [id]: sl } }); play(sl ? 'coin' : 'ui_tap', sl ? 0.25 : 0.4); };
+  // a riser or the keycap swaps with the one already there (that one goes back to the backpack)
+  const putAt = (id: string, sl: string | null) => { const was = sl && SWAP_KINDS.includes(slot(sl).kind) ? Object.keys(place).find((k) => k !== id && place[k] === sl) : undefined;
+    up({ place: { ...place, ...(was ? { [was]: null } : {}), [id]: sl } }); play(sl ? 'coin' : 'ui_tap', sl ? 0.25 : 0.4); };
 
   // pick up an item on the desk (or from the storage drawer) and drag it to an open spot
   const hitItem = (dx: number, dy: number) => {
@@ -279,7 +294,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
       const [dx, dy] = toDesk(e.clientX, e.clientY), ax = dx + h.ox, ay = dy + h.oy, cand = candRef.current ?? (freeKinds(h.id) ? findSpot(h.id, ax, ay, { ...place, [h.id]: null }) : null);   // right where it was shown, or just beside it
       if (cand) { putAt(h.id, cand); if (!h.from) setDrawer(false); step(2); return; }
       let best: string | null = null, bd = 80;
-      for (const sl of openSlots(h.id, h.from).filter((x) => x.kind === 'wall' || x.kind === 'pet' || x.kind === 'riser')) {   // walls and beside the pet keep their set spots
+      for (const sl of openSlots(h.id, h.from).filter((x) => SET_SPOT.includes(x.kind))) {   // walls and beside the pet keep their set spots
         const d = Math.hypot(sl.at[0] - ax, sl.at[1] - ay); if (d < bd) { bd = d; best = sl.id; } }
       if (best && best !== h.from) { putAt(h.id, best); if (!h.from) setDrawer(false); step(2); }
     };
@@ -288,7 +303,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   }, [held?.id, held?.dragging, place]);
 
   const showFor = held?.dragging ? held : placing;
-  const marks = showFor ? openSlots(showFor.id, showFor.from).filter((x) => !held?.dragging || x.kind === 'wall' || x.kind === 'pet' || x.kind === 'riser') : [];
+  const marks = showFor ? openSlots(showFor.id, showFor.from).filter((x) => !held?.dragging || SET_SPOT.includes(x.kind)) : [];
   const stored = s.desk.filter((d) => !place[d]);
   const left = STARTER.filter((g) => !s.desk.includes(g.id));
   const all = left.length === 0;
@@ -314,7 +329,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
         {hearts > 0 && <span key={hearts} className="pet-hearts" style={pct(496, 662)}><i>❤️</i><i>❤️</i><i>❤️</i></span>}
         {/* your computer: click it to use it */}
         {mode === 'desk' && <button className="pc-hot" style={{ ...pct(585, 288 - (riserLift(place)?.lift ?? 0)), width: `${(110 / W) * 100}%`, height: `${(98 / H) * 100}%` }}
-          onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Tasklet', '任务夹')}</span>{(() => { const c = s.chat.filter((m) => m.from !== 'me' && m.id > s.chatSeen).length, n = s.notes.length + c; return n > 0 && <i className="pc-mailflag"><b>{c ? '💬' : '✉'}</b>{n}</i>; })()}</button>}
+          onPointerDown={(e) => { e.stopPropagation(); const [dx, dy] = toDesk(e.clientX, e.clientY), h = hitItem(dx, dy); if (h && slot(h.sl).kind === 'monitor') { stuckRef.current = true; down(e); } else stuckRef.current = false; }} onClick={() => { if (stuckRef.current) return; tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Tasklet', '任务夹')}</span>{(() => { const c = s.chat.filter((m) => m.from !== 'me' && m.id > s.chatSeen).length, n = s.notes.length + c; return n > 0 && <i className="pc-mailflag"><b>{c ? '💬' : '✉'}</b>{n}</i>; })()}</button>}
         {/* spots an item can go: shown while one is picked up */}
         {marks.map((sl) => (
           <button key={sl.id} className={`slot-mark${sl.id === showFor!.from ? ' here' : ''}`} style={pct(sl.at[0], sl.at[1])} aria-label={t('Put it here', '放在这里')}
@@ -537,11 +552,11 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
 }
 
 // ---------------- testing: where each thing may go, and its size / facing / position in one spot, one side or everywhere
-const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌子上层')], ['shelf', t('Wall shelf', '墙架')], ['wall', t('Wall', '墙上')], ['pet', t('By the pet', '宠物旁边')], ['riser', t('Under the monitor', '显示器下面')]] as const;
+const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌子上层')], ['shelf', t('Wall shelf', '墙架')], ['wall', t('Wall', '墙上')], ['pet', t('By the pet', '宠物旁边')], ['riser', t('Under the monitor', '显示器下面')], ['mouse', t('In place of the mouse', '替换鼠标')], ['monitor', t('On the monitor', '贴在显示器上')]] as const;
 const KIND_NAME: Record<string, string> = Object.fromEntries(KINDS);
 const sideName = (sl: string) => (groupOf(sl).endsWith('-l') ? t('left ', '左边') : t('right ', '右边'));
 /** "Left desk 2", "右边墙架 1" */
-export const spotName = (sl: string) => { if (slot(sl).kind === 'riser') return KIND_NAME.riser; if (isFree(sl)) return `${sideName(sl)}${KIND_NAME[slot(sl).kind]}${t(' · placed freely', ' · 自由摆放')}`; const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
+export const spotName = (sl: string) => { if (slot(sl).kind === 'riser' || slot(sl).kind === 'mouse') return KIND_NAME[slot(sl).kind]; if (slot(sl).kind === 'monitor') return `${KIND_NAME.monitor} ${SLOTS.filter((x) => x.kind === 'monitor').findIndex((x) => x.id === sl) + 1}`; if (isFree(sl)) return `${sideName(sl)}${KIND_NAME[slot(sl).kind]}${t(' · placed freely', ' · 自由摆放')}`; const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
 function TunePanel({ id, sl, pool, close, refit, put }: { id: string; sl: string; pool: string[]; close: () => void; refit: () => void; put: (id: string, sl: string) => void }) {
   const grp = groupOf(sl);
   const [scope, setScope] = useState<'here' | 'side' | 'all'>(ownTune(id, sl) ? 'here' : ownTune(id, grp) ? 'side' : ownTune(id, '*') ? 'all' : 'side');
