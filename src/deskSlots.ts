@@ -144,31 +144,34 @@ const clashes = (a: Foot, b: Foot) => { const ax = a.x + a.mid, bx = b.x + b.mid
   return along < (a.span + b.span) / 2 && across < (a.depth + b.depth) / 2; };
 /** does a thing in this spot put its foot on another thing's foot (same surface)? */
 export function clash(itemId: string, sl: string, place: Record<string, string | null>, others?: Others) {
-  const me = foot(itemId, sl), s = surfAt(me.x, me.y - 1);
+  const me = foot(itemId, sl), s = surfAt(me.x, me.y - 1) || surfAt(me.x, me.y - 4);
   return (others ?? feetOf(itemId, place)).some(({ o, f, s: fs }) => (s ? level(fs) === level(s) : o === sl) && (o === sl || clashes(me, f)));
 }
 type Others = { o: string; f: Foot; s: number }[];
 /** everything else's foot, worked out once (dragging tries many spots against the same desk) */
 export const feetOf = (itemId: string, place: Record<string, string | null>): Others =>
-  Object.entries(place).filter(([id, o]) => o && id !== itemId).map(([id, o]) => { const f = foot(id, o!); return { o: o!, f, s: surfAt(f.x, f.y - 1) }; });
+  Object.entries(place).filter(([id, o]) => o && id !== itemId).map(([id, o]) => { const f = foot(id, o!); return { o: o!, f, s: surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4) }; });
 /** every touching point of the outline is on one surface the thing may go on */
 function onSurface(itemId: string, f: Foot): number {
-  const s = surfAt(f.x, f.y - 1); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
+  const s = surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
   // flat: the same lay-down as the drawing (Desk.tsx): its width along one slope, its height along the other
   const r = (f.slope > 0) !== f.flip, u = r ? [0.9, 0.45] : [0.9, -0.45], v = r ? [-0.9, 0.45] : [0.9, 0.45];
   const pts: [number, number][] = f.flat ? [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0, 0]].map(([a, b]) => [f.x + a * f.w * u[0] + b * f.h * v[0], f.y - f.h / 4 + a * f.w * u[1] + b * f.h * v[1]] as [number, number])
     : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
-  if (f.flat) return pts.every(([x, y]) => level(surfAt(x, y)) === level(s)) ? s : 0;
-  // standing: most of the bottom outline must be on the surface (a little may hang over the back or front, as a box
-  // deeper than a shelf would), and both ends must be over it (no sticking out past the end of a shelf)
-  const on = pts.filter(([x, y]) => level(surfAt(x, y)) === level(s)).length;
-  const xs = pts.map(([x]) => x), ends = [Math.min(...xs), Math.max(...xs)].every((ex) => { const ey = f.y + (ex - f.x) * f.slope;
-    for (let d = 0; d <= 18; d += 2) if (level(surfAt(ex, ey - d)) === level(s) || level(surfAt(ex, ey + d)) === level(s)) return true; return false; });
-  return on >= pts.length * 0.7 && ends ? s : 0;
+  const L = level(s), at = (x: number, y: number) => level(surfAt(x, y)) === L || level(surfAt(x, y - 3)) === L;   // a pixel of slack for the outline
+  if (f.flat) return pts.filter(([x, y]) => at(x, y)).length >= pts.length - 1 ? s : 0;
+  // standing: the player places things where they like, right up to an edge. Half the bottom outline on the surface is
+  // enough (the rest may hang over the front or back, as a box deeper than a shelf would), and the middle of the thing
+  // must be over it (it may stick out past the end of a shelf by up to a fifth of its width on either side)
+  const on = pts.filter(([x, y]) => at(x, y)).length;
+  const xs = pts.map(([x]) => x), x0 = Math.min(...xs), x1 = Math.max(...xs), cut = (x1 - x0) * 0.2;
+  const ends = [x0 + cut, x1 - cut].every((ex) => { const ey = f.y + (ex - f.x) * f.slope;
+    for (let d = 0; d <= 24; d += 2) if (at(ex, ey - d) || at(ex, ey + d)) return true; return false; });
+  return on >= pts.length * 0.5 && ends ? s : 0;
 }
 /** the free spot with this thing's foot exactly at (x, y), if it fits there; else null */
 export function spotAt(itemId: string, x: number, y: number, place: Record<string, string | null>, others = feetOf(itemId, place)): string | null {
-  const s = surfAt(x, y - 1); if (!s) return null;
+  const s = surfAt(x, y - 1) || surfAt(x, y - 4); if (!s) return null;
   const sl = `${SURFACES[s][0]}@${Math.round(x)},${Math.round(y)}`;
   return onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place, others) ? sl : null;
 }
@@ -181,7 +184,7 @@ export function spotUnder(x: number, y: number): string {
 export function findSpot(itemId: string, x: number, y: number, place: Record<string, string | null>): string | null {
   if (!surf) return null;
   const others = feetOf(itemId, place);
-  for (let r = 0; r <= 16; r += 2) {
+  for (let r = 0; r <= 24; r += 2) {
     const n = r === 0 ? 1 : Math.max(8, r * 2);
     for (let k = 0; k < n; k++) { const sl = spotAt(itemId, x + Math.cos((k / n) * Math.PI * 2) * r, y + Math.sin((k / n) * Math.PI * 2) * r, place, others); if (sl) return sl; }
   }
