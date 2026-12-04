@@ -19,7 +19,7 @@ type Bin = { label: string; mark: string; color: string };
 type Look = { title: string; verb: string; howTo: string; bins: Bin[]; lines: string[]; mine: string; ring: string; answer: string; things: string[][] };
 const LOOKS: Record<CompanyId, () => Look> = {
   stitchlight: () => ({
-    title: t('Closet Rush', '衣橱大作战'),
+    title: t('Closet Rush', '样衣间大作战'),
     verb: t('sorted', '已归还'),
     howTo: t('Samples are back from the shoot. Drag each one to the designer whose tag it wears. Pick up the phone only when your PR line rings.', '拍摄用的样衣回来了。看吊牌，把每件拖到对应设计师的箱子里。电话响了，只接你自己的公关线。'),
     bins: [
@@ -32,7 +32,7 @@ const LOOKS: Record<CompanyId, () => Look> = {
     things: [['👗', '👚', '🧣', '👒'], ['🧥', '👕', '🧤', '👜'], ['👖', '👔', '🩱', '👟']],
   }),
   moonpuff: () => ({
-    title: t('Bug Triage', '抓虫大作战'),
+    title: t('Bug Triage', 'Bug 分拣'),
     verb: t('triaged', '已分派'),
     howTo: t('Bug reports from the playtest pile up. Read each one and drag it to the team that should fix it. Answer a chat ping only when it is in your QA channel.', '试玩的 bug 单堆起来了。看清每张写的什么，拖给该修它的组。有消息响了，只回你自己的测试频道。'),
     bins: [

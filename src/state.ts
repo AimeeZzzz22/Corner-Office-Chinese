@@ -1,7 +1,7 @@
 import type { PetCare } from './pet';
 import { ChatMsg } from './work';
 import { ZH } from './lang';
-import { COMPANIES, COWORKERS, COWORKER_IDS, CompanyId, CoworkerId, SLIP_MINS, TaskType, HomeAct } from './data';
+import { COMPANIES, COWORKERS, COWORKER_IDS, CompanyId, CoworkerId, SLIP_MINS, TaskType, HomeAct, DEV } from './data';
 import { DEFAULT_LOOK, Look, fixLook } from './look';
 import { Focus, Reminders, SoundMode } from './obdata';
 import { freeSlot } from './deskSlots';
@@ -121,6 +121,7 @@ export function load(): Save {
       if (s.rested === undefined) out.rested = '';
       if (!Array.isArray(s.lamps)) out.lamps = [true, true, true, true];
       if (!s.games) out.games = { plays: 0, best: 0, intro: false };
+      if (!DEV) out.fast = false;   // fast demo time is a developer tool
       if (typeof s.petNick !== 'string') out.petNick = '';
       if (typeof s.petLove !== 'number') { out.petLove = 0; out.petTierSeen = 0; out.petCare = null; out.petToysSeen = []; }
       if (!Array.isArray(s.petWear)) out.petWear = typeof s.petWear === 'string' ? [s.petWear] : [];

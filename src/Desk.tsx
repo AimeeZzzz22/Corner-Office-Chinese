@@ -1,3 +1,4 @@
+import { DEV } from './data';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ZH, t } from './lang';
 import { DIR_COL } from './look';
@@ -342,7 +343,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
             <b>{item(menuFor).name}</b>
             <button className="opt" onClick={() => { tap(); setPlacing({ id: menuFor, from: place[menuFor] }); setMenuFor(null); }}><b>{t('Move', '移动')}</b><span>{t('Pick a new spot (or just drag it)', '选一个新位置（或者直接拖）')}</span></button>
             <button className="opt" onClick={() => { putAt(menuFor, null); setMenuFor(null); step(1); }}><b>{t('Put in backpack', '放进背包')}</b><span>{t('Take it off the desk for now', '先从桌上拿下来')}</span></button>
-            {mode === 'desk' && <button className="opt" onClick={() => { tap(); setTuning({ id: menuFor, sl: place[menuFor]! }); setMenuFor(null); }}><b>{t('Adjust (test)', '调节（测试）')}</b><span>{t('Size, which way it faces, a nudge', '大小、朝向、微调位置')}</span></button>}
+            {mode === 'desk' && DEV && <button className="opt" onClick={() => { tap(); setTuning({ id: menuFor, sl: place[menuFor]! }); setMenuFor(null); }}><b>{t('Adjust (test)', '调节（测试）')}</b><span>{t('Size, which way it faces, a nudge', '大小、朝向、微调位置')}</span></button>}
           </div>); })()}
         {mode === 'gifts' && all && (tut === 0 || tut === 2) && !held && !menuFor && !placing && Object.entries(place).filter(([, sl]) => sl).map(([id, sl]) => {
           const at = slot(sl!).at, [, , bw, bh] = item(id).box; return <span key={id} className="tut-ring" style={{ ...pct(at[0], at[1] - bh / 2), width: `${((bw + 30) / W) * 100}%`, height: `${((bh + 30) / H) * 100}%` }} />; })}

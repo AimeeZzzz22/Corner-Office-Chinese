@@ -1,7 +1,7 @@
 import { setMusic } from './bgm';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Office from './Office';
-import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, SHOWER_POSE, TOILET_POSE, WORKOUT_POSE, TEST_ANYTIME, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
+import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, SHOWER_POSE, TOILET_POSE, WORKOUT_POSE, TEST_ANYTIME, DEV, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
 import { Order, Result, Save, fresh, load, newTray, store, wipe } from './state';
 import { play, setSound } from './sfx';
 import { Badge, Booth, Offer, Quiz, TourCard, Vibe } from './Onboarding';
@@ -379,11 +379,12 @@ export default function App() {
       {!onboarding && !editing && <button className="btn ghost settings-btn" onClick={() => { tap(); setSettings(!settings); }}>{t('Settings', '设置')}</button>}
       {settings && (
         <div className="card settings">
-          <label><input type="checkbox" checked={s.fast} disabled={s.phase === 'work'} onChange={(e) => up({ fast: e.target.checked })} /> {t('Fast demo time (1 minute = 1 second)', '快速演示时间（1 分钟 = 1 秒）')}</label>
+          {DEV && <label><input type="checkbox" checked={s.fast} disabled={s.phase === 'work'} onChange={(e) => up({ fast: e.target.checked })} /> {t('Fast demo time (1 minute = 1 second)', '快速演示时间（1 分钟 = 1 秒）')}</label>}
           <label><input type="checkbox" checked={s.sound} onChange={(e) => up({ sound: e.target.checked })} /> {t('Sound', '声音')}</label>
           <label className="music-row"><input type="checkbox" checked={s.music} onChange={(e) => up({ music: e.target.checked })} /> {t('Music', '背景音乐')}
             <input type="range" min={0} max={1} step={0.05} value={s.musicVol} disabled={!s.music} onChange={(e) => up({ musicVol: +e.target.value })} aria-label={t('Music volume', '音乐音量')} /></label>
           {(s.phase === 'free' || s.phase === 'desk') && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ guide: 0, tipsSeen: [] }); }}>{t('Replay the first-day guide', '重看新手引导')}</button>}
+          {DEV && <>
           <div className="set-h">{t('Test tools', '测试工具')}</div>
           {s.phase === 'free' && <button className="btn ghost" onClick={() => { tap(); setEditing(true); setSettings(false); setMenu(null); }}>{t('Edit walk labels', '编辑行走标记')}</button>}
           {s.phase === 'free' && (() => { const other: CompanyId = s.company === 'stitchlight' ? 'moonpuff' : 'stitchlight'; return (
@@ -407,6 +408,7 @@ export default function App() {
           <button className="btn ghost" onClick={() => { tap(); setSettings(false); up({ fridge: { day: new Date().toDateString(), item: FRIDGE[Math.floor(Math.random() * FRIDGE.length)].key, fortune: Math.floor(Math.random() * FORTUNES.length) } }); }}>{t('Put a treat in the fridge (test)', '往冰箱放点心（测试）')}</button>
           {s.phase === 'free' && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ phase: 'offer', tourStop: 0, lookDone: false, desk: [], place: {}, surprise: 'none', guide: -1, firstOrder: true, look: { ...DEFAULT_LOOK }, pet: 'orange_cat', birthday: null, vibe: null, vibeDraws: 0, quiz: { focus: null, sound: null, reminders: null } }); }}>{t('Replay onboarding', '重玩入职流程')}</button>}
           <button className="btn ghost" onClick={() => { wipe(); setS(fresh()); setSettings(false); setMenu(null); }}>{t('Reset the demo', '重置演示')}</button>
+          </>}
         </div>
       )}
 
