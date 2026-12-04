@@ -593,10 +593,11 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           // on the loo, facing out: the top half as usual, the thighs hidden (they point at you), shins and shoes in front
           // of the bowl. Every few seconds a push: a little shake and a bead of sweat.
           const fr = 18 * 16, push = t % 3.2 > 2, j = push ? (Math.floor(t * 18) % 2 ? S : -S) : 0;
-          ctx.drawImage(sheet, fr, 0, 16, 23, px + j, py + 5 * S, 48, 23 * S);
-          ctx.drawImage(sheet, fr, 25, 16, 7, px, py + 28 * S, 48, 7 * S);
+          // (the sprite: a big head on rows 10-24, the body 24-28, the legs 28-32: cut only below the body)
+          ctx.drawImage(sheet, fr, 0, 16, 28, px + j, py + 2 * S, 48, 28 * S);
+          ctx.drawImage(sheet, fr, 29, 16, 3, px, py + 30 * S, 48, 3 * S);
           if (push) { const k = (t % 3.2 - 2) / 1.2; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#8fd0ff';
-            for (const sx0 of [-7, 8]) { const dx = (pose.x + sx0) * S, dy = (pose.y - 17 + k * 6) * S; ctx.fillRect(dx, dy, S, 2 * S); ctx.fillRect(dx - S / 2, dy + S, 2 * S, S); }
+            for (const sx0 of [-7, 8]) { const dx = (pose.x + sx0) * S, dy = (pose.y - 10 + k * 6) * S; ctx.fillRect(dx, dy, S, 2 * S); ctx.fillRect(dx - S / 2, dy + S, 2 * S, S); }
             ctx.globalAlpha = 1; }
           return;
         }
@@ -605,20 +606,26 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           // counting the reps overhead, with a drop of sweat now and then
           const fr = 18 * 16, ph = Math.floor(t / 4) % 3, u = (t % 4) / 4, n = Math.floor(u * 4) + 1;
           ctx.fillStyle = 'rgba(40,30,60,.18)'; ctx.beginPath(); ctx.ellipse(pose.x * S, (pose.y + 8) * S, 8 * S, 2.5 * S, 0, 0, 7); ctx.fill();
-          let headY = pose.y - 24;
-          if (ph === 0) {            // squats: the body sinks, the legs fold (twice round in four seconds)
-            const d = Math.round(((1 - Math.cos(u * Math.PI * 4)) / 2) * 5);
-            ctx.drawImage(sheet, fr, 0, 16, 20, px, py + d * S, 48, 20 * S);
-            ctx.drawImage(sheet, fr, 20, 16, 12, px, py + (20 + d) * S, 48, (12 - d) * S);
+          // (the sprite: a big head on rows 10-24, the body 24-28, the legs 28-32. Only ever cut below the body, and move
+          // the pieces in whole pixels: cutting through the head or turning it tears the face apart)
+          let headY = pose.y - 14;
+          if (ph === 0) {            // squats: head and body sink, the legs fold (twice round in four seconds)
+            const d = Math.round(((1 - Math.cos(u * Math.PI * 4)) / 2) * 3);
+            ctx.drawImage(sheet, fr, 0, 16, 27, px, py + d * S, 48, 27 * S);
+            ctx.drawImage(sheet, fr, 27, 16, 5, px, py + (27 + d) * S, 48, (5 - d) * S);
             headY += d;
           } else if (ph === 1) {     // jumping on the spot, legs going
             const hop = Math.round(Math.abs(Math.sin(u * Math.PI * 4)) * 6);
             ctx.drawImage(sheet, (18 + (Math.floor(t * 8) % 6)) * 16, 0, 16, 32, px, py - hop * S, 48, 32 * S);
             headY -= hop;
-          } else {                   // a side stretch: the top half leans one way, then the other; the legs stay planted
-            const a = Math.sin(u * Math.PI * 2) * 0.3;
-            ctx.drawImage(sheet, fr, 20, 16, 12, px, py + 20 * S, 48, 12 * S);
-            ctx.save(); ctx.translate(px + 24, py + 20 * S); ctx.rotate(a); ctx.drawImage(sheet, fr, 0, 16, 20, -24, -20 * S, 48, 20 * S); ctx.restore();
+          } else {                   // a side stretch: the top half leans one way, then the other; the legs stay planted.
+            // Moved in whole pixels, never turned (turning pixel art at this size tears the face apart): the chest goes
+            // a little way over, the head a little further and dips a touch
+            const l = Math.round(Math.sin(u * Math.PI * 2) * 2), dip = Math.abs(l) > 1 ? 1 : 0;
+            ctx.drawImage(sheet, fr, 27, 16, 5, px, py + 27 * S, 48, 5 * S);
+            ctx.drawImage(sheet, fr, 24, 16, 3, px + Math.round(l / 2) * S, py + 24 * S, 48, 3 * S);
+            ctx.drawImage(sheet, fr, 0, 16, 24, px + l * S, py + dip * S, 48, 24 * S);
+            headY += dip;
           }
           ctx.font = '700 22px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.globalAlpha = 1 - (u * 4 % 1) * 0.6; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2e2a'; ctx.fillStyle = '#fff3b0';
