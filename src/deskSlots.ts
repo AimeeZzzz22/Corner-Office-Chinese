@@ -158,7 +158,13 @@ function onSurface(itemId: string, f: Foot): number {
   const r = (f.slope > 0) !== f.flip, u = r ? [0.9, 0.45] : [0.9, -0.45], v = r ? [-0.9, 0.45] : [0.9, 0.45];
   const pts: [number, number][] = f.flat ? [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0, 0]].map(([a, b]) => [f.x + a * f.w * u[0] + b * f.h * v[0], f.y - f.h / 4 + a * f.w * u[1] + b * f.h * v[1]] as [number, number])
     : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
-  return pts.every(([x, y]) => level(surfAt(x, y)) === level(s)) ? s : 0;
+  if (f.flat) return pts.every(([x, y]) => level(surfAt(x, y)) === level(s)) ? s : 0;
+  // standing: most of the bottom outline must be on the surface (a little may hang over the back or front, as a box
+  // deeper than a shelf would), and both ends must be over it (no sticking out past the end of a shelf)
+  const on = pts.filter(([x, y]) => level(surfAt(x, y)) === level(s)).length;
+  const xs = pts.map(([x]) => x), ends = [Math.min(...xs), Math.max(...xs)].every((ex) => { const ey = f.y + (ex - f.x) * f.slope;
+    for (let d = 0; d <= 18; d += 2) if (level(surfAt(ex, ey - d)) === level(s) || level(surfAt(ex, ey + d)) === level(s)) return true; return false; });
+  return on >= pts.length * 0.7 && ends ? s : 0;
 }
 /** the free spot with this thing's foot exactly at (x, y), if it fits there; else null */
 export function spotAt(itemId: string, x: number, y: number, place: Record<string, string | null>, others = feetOf(itemId, place)): string | null {
