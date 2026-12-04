@@ -62,7 +62,7 @@ export default function Computer({ s, name, close, take, openShop, openMail, pra
               { key: 'team', label: tx('Coworkers', '同事'), icon: '👥', bg: '#a7d8b8' },
               { key: 'past', label: tx('Past orders', '历史工作单'), icon: '🗂', bg: '#b9c7f2' },
               { key: 'blind', label: tx('Blind packs', '盲包'), icon: '🎁', bg: '#d9c6f4', badge: ready },
-              { key: 'shop', label: tx('Shop', '商店'), icon: '🛍', bg: '#f6b9cb' },
+              { key: 'shop', label: tx('Shop', '商店'), icon: '🛒', bg: '#f6b9cb' },
             ].map((a) => ({ ...a, running: a.key === app }))} />
           </div>
         </div>
