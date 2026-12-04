@@ -67,6 +67,7 @@ export interface Save {
   notes: Note[]; mailbox: Note[]; payWeek: string;
   started: number; recapWeek: string;        // when this save first started; the last week a "your week" letter was sent (the recap unlocks after 7 days)
   finds: { id: string; at: number }[];       // blind pack finds with their time, for the weekly journal (the newest 80)   // letters waiting in the mail (thank-you notes, payday), and the last week that was paid
+  games: { plays: number; best: number; intro: boolean };   // the mini-game: rounds played, best score, and whether its coworker has asked for help yet
   surprise: 'none' | 'waiting' | 'opened';   // the welcome gift in the office, after onboarding   // things won from blind boxes, with how many of each   // where each unwrapped item is: a slot id (see deskSlots.ts), or null when it's in storage
 }
 
@@ -80,7 +81,7 @@ export const fresh = (): Save => {
   const company: CompanyId = Math.random() < 0.5 ? 'stitchlight' : 'moonpuff';      // the offer letter comes from a random company
   return { v: 1, name: '', coins: 0, xp: 0, company, hearts: zero(), ordersDone: zero(), tray: newTray(company), picked: null, order: null, result: null, phase: 'offer', fast: false, sound: true, music: true, musicVol: 0.6, labelsBy: {},
     look: { ...DEFAULT_LOOK }, pet: 'orange_cat', birthday: null, badgeNo: `${String(Math.floor(Math.random() * 9000) + 1000)}`, vibe: null, vibeDraws: 0,
-    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
+    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, games: { plays: 0, best: 0, intro: false }, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
 };
 
 const KEY = ZH ? 'corner-office-demo-v1-zh' : 'corner-office-demo-v1';   // both sites share one origin on GitHub Pages
@@ -119,6 +120,7 @@ export function load(): Save {
       if (s.meal === undefined) { out.meal = null; out.snack = null; out.sleep = null; }
       if (s.rested === undefined) out.rested = '';
       if (!Array.isArray(s.lamps)) out.lamps = [true, true, true, true];
+      if (!s.games) out.games = { plays: 0, best: 0, intro: false };
       if (typeof s.petNick !== 'string') out.petNick = '';
       if (typeof s.petLove !== 'number') { out.petLove = 0; out.petTierSeen = 0; out.petCare = null; out.petToysSeen = []; }
       if (!Array.isArray(s.petWear)) out.petWear = typeof s.petWear === 'string' ? [s.petWear] : [];

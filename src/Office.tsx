@@ -114,8 +114,8 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null; think?: string[] | null };   // a treat waiting in the fridge; the welcome gift still waiting
-  onSpot?: (kind: 'food' | 'fridge' | 'surprise') => void;
+  extras?: { fridge: boolean; surprise: boolean; game?: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null; think?: string[] | null };   // a treat waiting in the fridge; the welcome gift still waiting
+  onSpot?: (kind: 'food' | 'fridge' | 'surprise' | 'game') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
   actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
   editing: boolean; labels: string[] | null; onLabels: (rows: string[], defaults: string[]) => void; co: Company;
@@ -550,12 +550,6 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff6c8'; ctx.translate(fx * S + 14, fy * S + 10); ctx.rotate(t);
         ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 4 : 11, an = (i * Math.PI) / 4; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.fill(); ctx.restore();
       }
-      for (const s of co.games) {                 // play markers
-        const x = s.at[0] * S, y = s.at[1] * S - 40 + Math.sin(t * 3) * 3;
-        ctx.fillStyle = 'rgba(255,236,150,.55)'; ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.fill();
-        ctx.fillStyle = '#f2c14e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 5, y - 8); ctx.lineTo(x - 5, y + 8); ctx.lineTo(x + 9, y); ctx.fill();
-      }
       if (p.target && !tourRef.current) {           // click marker and the dotted path (not on the tour)
         ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.strokeStyle = '#c9962e'; ctx.lineWidth = 3;
         for (const [px, py] of p.path) { ctx.beginPath(); ctx.arc(px * T * S + 24, py * T * S + 24, 6, 0, 7); ctx.fill(); ctx.stroke(); }
@@ -736,6 +730,12 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         } });
       }
       order.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
+      for (const s of co.games) {                 // play markers, on top of desks and people so they're always findable
+        const x = s.at[0] * S, y = s.at[1] * S - 40 + Math.sin(t * 3) * 3;
+        ctx.fillStyle = 'rgba(255,236,150,.55)'; ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.fill();
+        ctx.fillStyle = '#f2c14e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 5, y - 8); ctx.lineTo(x - 5, y + 8); ctx.lineTo(x + 9, y); ctx.fill();
+      }
       if (ex?.food) {                                                          // the meal on the little table
         ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#9a9a9a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(300 * S, 266 * S, 22, 10, 0, 0, 7); ctx.fill(); ctx.stroke();
         ctx.font = '30px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ex.food, 300 * S, 262 * S);
@@ -899,9 +899,9 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       <canvas ref={ref} width={1536} height={1056} onClick={click} />
       {extras?.deco && <div className={`deco deco-${extras.deco}`} aria-hidden>{extras.deco === 'winter' && <span className="snow">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.7) % 9}s`, animationDuration: `${8 + (i % 5)}s` }} />)}</span>}</div>}
       {bubble && (
-        <div data-kind={bubble.kind} className={`${bubble.kind === 'game' || (bubble.kind === 'fridge' && !extras?.fridge) ? 'spot-bubble' : 'spot-bubble act'}${below ? ' below' : ''}${edge ? ` edge-${edge}` : ''}`} style={{ left: `${(bubble.x / 512) * 100}%`, top: `${((below ? bubble.y + 30 : bubble.y - (bubble.kind === 'surprise' ? 18 : 22)) / 352) * 100}%` }}>
+        <div data-kind={bubble.kind} className={`${(bubble.kind === 'game' && !extras?.game) || (bubble.kind === 'fridge' && !extras?.fridge) ? 'spot-bubble' : 'spot-bubble act'}${below ? ' below' : ''}${edge ? ` edge-${edge}` : ''}`} style={{ left: `${(bubble.x / 512) * 100}%`, top: `${((below ? bubble.y + 30 : bubble.y - (bubble.kind === 'surprise' ? 18 : 22)) / 352) * 100}%` }}>
           <b>{bubble.name}</b>
-          {bubble.kind === 'game' && <span>{t('Coming soon in the demo', '演示版即将推出')}</span>}
+          {bubble.kind === 'game' && (extras?.game ? <button className="bubble-btn" onClick={() => onSpot?.('game')}>{t('Lend a hand', '来帮忙')}</button> : <span>{t('Finish one work order to unlock', '完成一张工作单就能玩')}</span>)}
           {bubble.kind === 'food' && <button className="bubble-btn" onClick={() => onSpot?.('food')}>{t('See the menu', '看看菜单')}</button>}
           {bubble.kind === 'fridge' && (extras?.fridge ? <button className="bubble-btn" onClick={() => onSpot?.('fridge')}>{t('Take a look', '看一看')}</button> : <span>{t("Just milk and someone's lunch today.", '今天只有牛奶和某人的午饭。')}</span>)}
           {bubble.kind === 'surprise' && <button className="bubble-btn" onClick={() => onSpot?.('surprise')}>{t('Open it', '打开')}</button>}

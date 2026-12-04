@@ -17,6 +17,7 @@ import { WEEK_MS, WeekJournal } from './Week';
 import { BIRTHDAY, Holiday, birthdayToday, holidayOn, isBirthday } from './holidays';
 import type { Note } from './state';
 import { Bakery, Fridge } from './Bakery';
+import MiniGame, { GameIntro, gameUnlocked } from './MiniGame';
 import { FORTUNES, FRIDGE, fridgeToday, treat, treatsToday } from './treats';
 import { Unwrap } from './Desk';
 import { SLOTS, STARTER, bbId, deskable, freeSlot, item as deskItem, WEARABLE, petSprite } from './deskSlots';
@@ -58,7 +59,7 @@ export default function App() {
   const [arrive, setArrive] = useState(0);   // the morning after: the office doors slide open and you're at the entrance   // back from the desk: the player stands beside it
   const [goDesk, setGoDesk] = useState(0);
   const [shop, setShop] = useState<null | 'shop' | 'blind'>(() => (typeof location !== 'undefined' && location.hash === '#blindbox' ? 'blind' : null));   // the shop (and its blind boxes)
-  const [spot, setSpot] = useState<null | 'food' | 'fridge' | 'surprise'>(null);   // the bakery menu, the fridge, or the welcome gift
+  const [spot, setSpot] = useState<null | 'food' | 'fridge' | 'surprise' | 'game'>(null);   // the bakery menu, the fridge, or the welcome gift
   // the fridge gets a fresh roll each day: on some days there's a little treat in it
   useEffect(() => { if (s.fridge.day !== new Date().toDateString()) up({ fridge: fridgeToday(s.fridge) }); }, [s.phase]);
   const [vibes, setVibes] = useState(() => typeof location !== 'undefined' && location.hash === '#vibes');   // the work vibe gallery
@@ -345,7 +346,7 @@ export default function App() {
   return (
     <div className={`stage co-${s.company}`} ref={stage}>
       {inOffice && s.phase === 'free' && bdays.length > 0 && <div className="bday-ribbon">🎂 {ZH ? `今天是${bdays.map((id) => COWORKERS[id].name).join('和')}的生日！` : `Today is ${bdays.map((id) => COWORKERS[id].name).join(' and ')}'s birthday!`}<small>{t(' An order for them counts double for friendship.', ' 今天帮TA接单，友情加倍。')}</small></div>}
-      {inOffice && <Office key={s.company} co={co} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
+      {inOffice && <Office key={s.company} co={co} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', game: gameUnlocked(s), deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
       {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={!!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!toiletUntil || !!eating} menu={null}
         extras={{ fridge: false, surprise: false, doing: s.homeTask && isAct(s.homeTask.key) && s.homeTask.key !== 'workout' ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null, think: toiletUntil ? THOUGHTS : null,
           pose: showerUntil ? SHOWER_POSE : toiletUntil ? TOILET_POSE : s.homeTask?.key === 'workout' ? WORKOUT_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet, petWear: s.petWear, petFollow: tierOf(s.petLove) >= 3, petBedside: tierOf(s.petLove) >= 4, petHeart, lamps: s.lamps, clothes: sheet }}
@@ -419,6 +420,8 @@ export default function App() {
       }} />}
 
       {shop && <Shop s={s} up={up} tab={shop} close={() => setShop(null)} />}
+      {spot === 'game' && s.phase === 'free' && <MiniGame s={s} up={up} close={() => setSpot(null)} />}
+      {!spot && !shop && !menu && !meet && !meetWalk && s.phase === 'free' && s.guide < 0 && !tip && !s.games.intro && gameUnlocked(s) && <GameIntro s={s} play={() => { play('ui_tap', 0.5); up({ games: { ...s.games, intro: true } }); setSpot('game'); }} later={() => { play('ui_tap', 0.4); up({ games: { ...s.games, intro: true } }); }} />}
       {spot === 'food' && s.phase === 'free' && <Bakery s={s} up={up} close={() => setSpot(null)} />}
       {spot === 'fridge' && s.phase === 'free' && <Fridge s={s} up={up} close={() => setSpot(null)} />}
       {spot === 'surprise' && s.phase === 'free' && <Unwrap id="smile_mug" close={() => setSpot(null)} done={(toDesk) => { play('coin', 0.5); setSpot(null);

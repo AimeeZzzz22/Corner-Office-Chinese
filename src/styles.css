@@ -2005,3 +2005,45 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .pet-nick .opt { font-weight: 400; font-size: 12px; color: #9a8f88; }
 .pet-nick input { font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #e3d8cc; max-width: 240px; }
 .item-ghost.nope { opacity: .55; filter: grayscale(.6) drop-shadow(0 0 6px rgba(220, 60, 60, .8)); }
+
+/* ---------------- the first mini-game: Closet Rush (Stitchlight) / Bug Triage (Moonpuff) ---------------- */
+.mg { width: 880px; padding: 20px 26px 22px; display: grid; gap: 14px; user-select: none; }
+.mg-start { display: grid; gap: 14px; } .mg-start p { margin: 0; line-height: 1.5; }
+.mg-rules { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.mg-hud { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px; }
+.mg-time { position: relative; height: 18px; border: 2px solid var(--edge); border-radius: 10px; background: var(--soft); overflow: hidden; }
+.mg-time i { position: absolute; inset: 0 auto 0 0; background: var(--primary); transition: width 0.2s linear; }
+.mg-time span { position: relative; display: block; text-align: center; font-size: 12px; font-weight: 700; line-height: 14px; }
+.mg-score { font-size: 16px; white-space: nowrap; }
+.mg-area { position: relative; height: 200px; border: 2px solid var(--edge); border-radius: 14px; background: var(--highlight); overflow: hidden; touch-action: none; }
+.mg-closet .mg-area { background: linear-gradient(#fff4d1 0 70%, #f3dfae 70%); }
+.mg-bug .mg-area { background: repeating-linear-gradient(90deg, #eef2fb 0 38px, #e3e9f7 38px 76px); }
+.mg-rail { position: absolute; left: 0; right: 180px; top: 46px; height: 6px; border-radius: 3px; background: #b99860; }
+.mg-bug .mg-rail { top: auto; bottom: 34px; height: 10px; background: #9fb0d6; }
+.mg-thing { position: absolute; top: 40px; width: 92px; margin-left: -46px; display: grid; justify-items: center; cursor: grab; touch-action: none; z-index: 2; }
+.mg-thing em { font-style: normal; font-size: 52px; line-height: 1; pointer-events: none; }
+.mg-hanger { width: 26px; height: 14px; border: 3px solid #7a6040; border-bottom: 0; border-radius: 14px 14px 0 0; pointer-events: none; }
+.mg-tag { position: absolute; right: 12px; top: 38px; min-width: 22px; height: 22px; border-radius: 6px; border: 2px solid #fff; color: #fff; font-style: normal; font-size: 12px; line-height: 18px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.25); pointer-events: none; }
+.mg-bug .mg-thing { top: 58px; width: 128px; margin-left: -64px; background: #fff; border: 2px solid #3e3328; border-radius: 10px; padding: 6px 8px 8px; box-shadow: 0 3px 0 rgba(62,51,40,.25); }
+.mg-bug .mg-thing em { font-size: 22px; }
+.mg-bug .mg-thing span { font-size: 13px; font-weight: 700; text-align: center; line-height: 1.25; overflow-wrap: anywhere; pointer-events: none; }
+.mg-thing.sel { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px var(--primary-d)); transform: translateY(-6px); }
+.mg-bug .mg-thing.sel { outline: 3px solid var(--primary-d); }
+.mg-thing.drag { cursor: grabbing; transform: translate(0, -50%) scale(1.08); z-index: 5; margin-top: 0; }
+.mg-thing.shake { animation: mg-shake 0.4s; }
+@keyframes mg-shake { 20% { translate: -6px 0; } 40% { translate: 6px 0; } 60% { translate: -4px 0; } 80% { translate: 4px 0; } }
+.mg-call { position: absolute; right: 0; top: 0; bottom: 0; width: 176px; padding: 10px 0; border-left: 2px dashed var(--edge); display: grid; align-content: center; justify-items: center; gap: 6px; text-align: center; z-index: 3; background: var(--card); }
+.mg-call small { font-size: 12px; color: var(--muted); } .mg-call b { font-size: 16px; } .mg-call > span { font-size: 13px; padding: 0 6px; }
+.mg-phone { font-size: 40px; line-height: 1; }
+.mg-call.on:not(.said) .mg-phone { animation: mg-ring 0.25s infinite; }
+@keyframes mg-ring { 50% { rotate: 12deg; } }
+.mg-bins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.mg-bin { display: grid; justify-items: center; gap: 2px; padding: 12px 8px; border: 3px solid var(--c); border-radius: 14px; background: color-mix(in srgb, var(--c) 14%, #fff); font: inherit; color: var(--ink); cursor: default; transition: transform 0.12s; }
+.mg-bin i { font-style: normal; font-size: 24px; color: var(--c); line-height: 1; } .mg-bin b { font-size: 15px; }
+.mg-bins.mini .mg-bin { padding: 8px; } .mg-bins.mini .mg-bin i { font-size: 18px; }
+.mg-bin.ready { cursor: pointer; transform: translateY(-2px); box-shadow: 0 3px 0 var(--c); }
+.mg-bin.ok { background: color-mix(in srgb, var(--c) 40%, #fff); transform: scale(1.04); }
+.mg-bin.no { animation: mg-shake 0.35s; }
+.mg-result { display: flex; align-items: center; gap: 16px; background: var(--soft); border-radius: 12px; padding: 14px 18px; }
+.mg-result .mg-said { display: grid; gap: 4px; flex: 1; } .mg-result .pix { font-size: 24px; } .mg-result .reward { font-size: 22px; white-space: nowrap; }
+.mg-intro { width: 460px; padding: 22px 26px; display: grid; gap: 12px; justify-items: start; }
