@@ -312,8 +312,10 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           if (p.wait <= 0 && p.target && !p.follow) {
             p.wait = 0.3; const rt = routes(g, p.cur, taken); const [tx, ty] = centre(p.target);
             // go round people in the way; settle for the nearest spot only when someone is standing on the target itself
+            // someone standing on the target: keep going there (they step aside, or you squeeze in beside them after a moment)
             const onTarget = taken.has(p.target[1] * g.w + p.target[0]);
-            const path = rt.pathTo(p.target) ?? (onTarget ? rt.pathTo(rt.nearest(tx, ty)) : null); if (path) p.path = path.slice(1);
+            const around = (() => { const seats = new Set<number>(); for (const n of list) if (!up(n)) seatTiles(n.id, g, seats); return routes(g, p.cur, seats).pathTo(p.target!); })();
+            const path = rt.pathTo(p.target) ?? around ?? (onTarget ? rt.pathTo(rt.nearest(tx, ty)) : null); if (path) p.path = path.slice(1);
           }
         } else if (r === 'arrived' && p.resume) {          // stepped aside to let someone pass: now carry on
           const pth = routes(g, p.cur, takenBy(p)).pathTo(p.resume); p.target = p.resume; p.resume = null; if (pth) p.path = pth.slice(1);
@@ -556,8 +558,19 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         const [mx, my] = p.target; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(mx * T * S + 24, my * T * S + 24, 22, 10, 0, 0, 7); ctx.stroke();
       }
       // everyone is drawn back to front; after each walker, objects standing in front of them are drawn again on top
+      // two people on (nearly) the same spot, passing in a narrow gap or sharing a counter: each leans to one side so they
+      // stand or pass side by side instead of on top of each other (drawing only; where they really are doesn't change)
+      const side = new Map<Walker, [number, number]>();
+      if (!co.acts) { const ups: Walker[] = [p, ...list.filter((n) => up(n) && !COWORKERS[n.id].pet)];
+        for (let i = 0; i < ups.length; i++) for (let j = i + 1; j < ups.length; j++) { const a = ups[i], b = ups[j], dx = b.x - a.x, dy = b.y - a.y;
+          if (Math.abs(dx) >= 11 || Math.abs(dy) >= 11) continue;
+          const along = a.moving ? (a.dir === 0 || a.dir === 2 ? 'x' : 'y') : b.moving ? (b.dir === 0 || b.dir === 2 ? 'x' : 'y') : 'y';   // dir 0 right, 2 left
+          const k = (1 - Math.max(Math.abs(dx), Math.abs(dy)) / 11), sg = (along === 'x' ? dy : dx) >= 0 ? 1 : -1;
+          const o: [number, number] = along === 'x' ? [0, 3 * k * sg] : [6 * k * sg, 0];
+          const oa = side.get(a) ?? [0, 0], ob = side.get(b) ?? [0, 0]; side.set(a, [oa[0] - o[0], oa[1] - o[1]]); side.set(b, [ob[0] + o[0], ob[1] + o[1]]); } }
       const drawWalker = (w: Walker, sh: CanvasImageSource, alpha: number) => {
-        const frame = w.dir * 6 + (Math.floor(t * (w.moving ? 10 : 4)) % 6), px = Math.round((w.x - 8) * S), py = Math.round((w.y + 8 - 32) * S);
+        const [ox, oy] = side.get(w) ?? [0, 0];
+        const frame = w.dir * 6 + (Math.floor(t * (w.moving ? 10 : 4)) % 6), px = Math.round((w.x + ox - 8) * S), py = Math.round((w.y + oy + 8 - 32) * S);
         ctx.globalAlpha = alpha; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px + 24, py + 94, 18, 6, 0, 0, 7); ctx.fill();
         ctx.drawImage(sh, frame * 16, w.moving ? 32 : 0, 16, 32, px, py, 48, 96); ctx.globalAlpha = 1;
         const feet = Math.floor(w.y / T);
@@ -876,6 +889,9 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       const mr = grid.props?.mat, onMat = mr && co.acts && mx >= mr[0] - 2 && mx < mr[0] + 18 && my >= mr[1] - 4 && my < mr[1] + 58 ? allSpots().find((s) => s.key === 'workout') : undefined;
       const spot = marker ?? (seatHit ? allSpots().find((s) => s.id === seatHit.id) : undefined) ?? onMat ?? near;
       const tile: Tile = [Math.floor(mx / T), Math.floor(my / T)];
+      // a spot whose stand a coworker is standing on is still where you go: they make room, or you squeeze in beside them
+      // (or stands in the only way there): people on their feet make room, so route past them; only seats and furniture block
+      if (spot && !rt.pathTo(spot.stand)) { const seats = new Set<number>(); for (const n of list) if (n.state === 'sit') seatTiles(n.id, grid, seats); const rt2 = routes(grid, p.cur, seats); if (rt2.pathTo(spot.stand)) rt = rt2; }
       target = spot && rt.pathTo(spot.stand) ? spot.stand : rt.pathTo(tile) ? tile : rt.nearest(mx, my);
       sitRef.current = seatHit && !seatHit.seat!.lie && spot && (spot as unknown as { id: string }).id === seatHit.id ? seatHit.id : null;   // only a click on the seat itself sits you down
       // the bed: walk to the spot of floor nearest the click (straight-line), stand there, and the bubble asks whether to sleep

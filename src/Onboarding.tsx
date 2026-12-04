@@ -64,8 +64,8 @@ export function Offer({ co, onDone }: { co: CompanyId; onDone: (name: string) =>
             <div className={step === 'leaving' ? 'ask-dim leaving' : 'ask-dim'}>
               <div className="ask">
                 <div className="ask-icon">✨</div>
-                <div className="pix ask-title">{t('Your big day is tomorrow!', '明天就是你的大日子！')}</div>
-                <div>{ZH ? `明天第一天去${c.name}上班。睡觉前，先挑好明天要穿什么吧。` : `First day at ${c.name}. Before you go to bed, pick what you'll wear on your big day.`}</div>
+                <div className="pix ask-title">{t('Orientation is today!', '今天是入职培训！')}</div>
+                <div>{ZH ? `今天去${c.name}参加入职培训，明天正式上班。出门前，先挑好今天穿什么吧。` : `Orientation at ${c.name} is today, and your first workday is tomorrow. Before you head in, pick what you'll wear.`}</div>
                 <button className="btn primary" onClick={() => { tap(); setStep('leaving'); setTimeout(() => onDone(name.trim()), 650); }}>{t('Choose my first-day look', '挑选第一天的造型')}</button>
               </div>
             </div>
@@ -331,7 +331,7 @@ export function Booth({ s, parts, up, done, first }: { s: Save; parts: Parts | n
     <div className="room-bg dimmed" style={{ backgroundImage: `url(${A}ob/room_${s.company}.png)` }}>
       <div className="card booth-stage">
         <div className="card speech">{first
-          ? <><b>{petTab ? t('Almost ready', '快准备好了') : t('Getting ready for day one', '为第一天做准备')}</b><div>{petTab ? t('Bring a desk pet along, and tell us your birthday.', '带一只桌宠一起去，再告诉我们你的生日。') : ZH ? `明天第一天去${COMPANIES[s.company].name}上班！穿什么好呢？` : `First day at ${COMPANIES[s.company].name} tomorrow! What will you wear?`}</div></>
+          ? <><b>{petTab ? t('Almost ready', '快准备好了') : t('Getting ready for orientation', '为入职培训做准备')}</b><div>{petTab ? t('Bring a desk pet along, and tell us your birthday.', '带一只桌宠一起去，再告诉我们你的生日。') : ZH ? `今天去${COMPANIES[s.company].name}参加入职培训！穿什么好呢？` : `Orientation at ${COMPANIES[s.company].name} today! What will you wear?`}</div></>
           : <Host co={s.company} line={petTab ? BDAY_LINE[s.company] : BOOTH_LINE[s.company]} size={0} />}</div>
         <div className="viewfinder"><i /><i /><i /><i />
           <div className="model"><Sprite sheet={sheet} dir={view} scale={petTab ? 10 : 13} crop={[6, 26]} />{petTab && <PetSprite pet={s.pet} scale={7} />}</div>
@@ -371,7 +371,7 @@ export function Booth({ s, parts, up, done, first }: { s: Save; parts: Parts | n
         </div>
         <div className="between foot">
           <button className="btn ghost" onClick={() => { tap(); setTab(TABS[Math.max(0, idx - 1)]); }} disabled={tab === 'Skin'}>{t('← Previous', '← 上一步')}</button>
-          {petTab ? <button className={bdayOk ? 'btn primary pulse' : 'btn primary'} disabled={!bdayOk || (first && !chosen.has('Pet & birthday'))} onClick={() => { play('order_start', 0.5); done(); }}>{first ? t("I'm ready for day one", '我准备好上班啦') : t('Take my badge photo', '去拍工牌照')}</button>
+          {petTab ? <button className={bdayOk ? 'btn primary pulse' : 'btn primary'} disabled={!bdayOk || (first && !chosen.has('Pet & birthday'))} onClick={() => { play('order_start', 0.5); done(); }}>{first ? t("I'm ready for orientation", '准备好去入职培训啦') : t('Take my badge photo', '去拍工牌照')}</button>
             : chosen.has(tab) || tab === 'Extras' ? <button className="btn primary pulse" onClick={goNext}>{t('Next: ', '下一步：')}{TAB_LABEL[nextTab]} →</button>
             : <span className="sub hint">{HINT[tab]} to continue</span>}
         </div>
