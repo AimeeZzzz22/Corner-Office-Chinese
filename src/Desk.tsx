@@ -65,7 +65,10 @@ function readProfile(pics: Pics, id: string) {
   if (isLamp(id)) {
     const px: [number, number, number, number, number, number][] = [];
     for (let y = 0; y < h * 0.62; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200 /* top part only: the light, not the base */) px.push([x, y, d[i], d[i + 1], d[i + 2], d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11]); }
-    px.sort((a, b) => b[5] - a[5]); const top = px.slice(0, Math.max(4, Math.round(px.length / 5)));
+    px.sort((a, b) => b[5] - a[5]);
+    // a desk lamp's bulb is its warm, yellow pixels (the shade itself is dark); for the rest, the brightest fifth
+    const warm = BEAM_LAMPS.has(id) ? px.filter((p) => p[2] > 180 && p[3] > 140 && p[4] < 150 && p[2] - p[4] > 60) : [];
+    const top = warm.length >= 2 ? warm : px.slice(0, Math.max(4, Math.round(px.length / 5)));
     if (top.length) { const m = (k: number) => top.reduce((s, p) => s + p[k], 0) / top.length, sx = Math.sqrt(top.reduce((s, p) => s + (p[0] - m(0)) ** 2 + (p[1] - m(1)) ** 2, 0) / top.length);
       glow = { u: (m(0) + 0.5) / w, v: (m(1) + 0.5) / h, r: Math.max(sx * 2, w * 0.35) / w, c: [m(2), m(3), m(4)].map((v) => Math.round(v * 0.5 + 255 * 0.5)) as [number, number, number] }; }
   }
@@ -134,7 +137,7 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     const fy = at[1] - (getProfile(it.id)?.pad ?? 0) * bh;   // its visible bottom: the surface it stands on
     if (BEAM_LAMPS.has(it.id)) {
       // a desk lamp: a soft beam from the bulb straight down, widening, and a warm pool where it lands
-      const top = gy + bh * 0.04, w0 = bw * 0.14, w1 = bw * 0.62, beam = x.createLinearGradient(0, top, 0, fy);
+      const top = gy + bh * 0.03, w0 = bw * 0.2, w1 = bw * 0.7, beam = x.createLinearGradient(0, top, 0, fy);
       beam.addColorStop(0, `rgba(${cr},${cg},${cb},0.30)`); beam.addColorStop(1, `rgba(${cr},${cg},${cb},0.06)`);
       x.fillStyle = beam; x.beginPath(); x.moveTo(gx - w0 / 2, top); x.lineTo(gx + w0 / 2, top); x.lineTo(gx + w1 / 2, fy); x.lineTo(gx - w1 / 2, fy); x.closePath(); x.fill();
       const bulb = x.createRadialGradient(gx, gy, 0, gx, gy, bw * 0.22);
