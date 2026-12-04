@@ -86,10 +86,10 @@ export const GRADE_NAME = (g: number) => (t(['I', 'II', 'III'][g], ['一级', '�
 export const coinsAt = (base: number, xp: number) => Math.round(base * (1 + RAISE * gradeOf(xp)) / 5) * 5;
 export const xpAt = (base: number, xp: number) => (gradeOf(xp) >= 2 ? Math.round(base * 1.2) : base);
 
-export type HomeAct = 'cook' | 'read' | 'workout' | 'study' | 'door' | 'fridge' | 'eat' | 'shower' | 'bed' | 'sit' | 'lamp';
+export type HomeAct = 'cook' | 'read' | 'workout' | 'study' | 'door' | 'fridge' | 'eat' | 'shower' | 'bed' | 'sit' | 'lamp' | 'toilet';
 // seat: where the player sits (map px of the feet, a facing 0 right / 1 away / 2 left / 3 towards you), the part of the
 // picture redrawn over them (the sofa's back, a chair back, the duvet), or lying down on the bed
-export interface Seat { x: number; y: number; dir: 0 | 1 | 2 | 3; cover?: [number, number, number, number]; lie?: boolean }
+export interface Seat { x: number; y: number; dir: 0 | 1 | 2 | 3; cover?: [number, number, number, number]; lie?: boolean; mode?: 'toilet' | 'workout' }   // mode: sitting on the loo, or working out on the mat
 export interface HomeSpot { id: string; key: HomeAct; name: string; at: [number, number]; stand: [number, number]; also?: [number, number][]; seat?: Seat }   // also: more tiles where the spot counts
 export interface GameSpot { name: string; at: [number, number]; stand: [number, number] }
 export interface Company {
@@ -121,7 +121,10 @@ export const COMPANIES: Record<CompanyId, Company> = {
 // The company dorm, a 50 m² one-bedroom (public/assets/office_home.*, built by tools/build_dorm.py). Open outside office hours.
 // It reuses the office walking engine: no coworkers, and the bubbles are things to do at home.
 // pose while showering: inside the cubicle, facing out; the bathroom the towel comes off outside of
-export const SHOWER_POSE: Seat = { x: 144, y: 244, dir: 3 }; export const BATH_TILES: [number, number, number, number] = [8, 14, 11, 17];
+export const SHOWER_POSE: Seat = { x: 144, y: 244, dir: 3 };
+// on the loo, facing out; on the unrolled yoga mat, facing out
+export const TOILET_POSE: Seat = { x: 168, y: 232, dir: 3, mode: 'toilet' };
+export const WORKOUT_POSE: Seat = { x: 248, y: 146, dir: 3, mode: 'workout' }; export const BATH_TILES: [number, number, number, number] = [8, 14, 11, 17];
 const NOWHERE: GameSpot = { name: '', at: [-999, -999], stand: [-1, -1] };
 export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), role: '', people: [], host: 'mei', start: [13, 17], games: [],
   pc: { at: [-999, -999], stand: [-1, -1], desk: [0, 0, 0, 0] }, places: {}, food: NOWHERE, fridge: NOWHERE, surprise: NOWHERE,
@@ -133,11 +136,12 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
     { id: 'sofaM', key: 'read', name: t('Sofa', '沙发'), at: [336, 174], stand: [20, 10], also: [[21, 10]], seat: { x: 336, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'sofaR', key: 'read', name: t('Sofa', '沙发'), at: [354, 174], stand: [22, 10], seat: { x: 354, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'bed', key: 'bed', name: t('Bed', '床'), at: [160, 150], stand: [12, 11], seat: { x: 151, y: 178, dir: 3, lie: true, cover: [151, 159, 42, 41] } },
-    { id: 'mat', key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [248, 140], stand: [15, 9] },
+    { id: 'mat', key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [248, 140], stand: [16, 9] },   // you stand beside it: it unrolls where you were going to stand
     { id: 'kitchen', key: 'cook', name: t('Kitchen', '厨房'), at: [344, 222], stand: [21, 15] },
     { id: 'fridge', key: 'fridge', name: t('Fridge', '冰箱'), at: [312, 204], stand: [19, 15] },
     { id: 'chairL', key: 'eat', name: t('Table for two', '小圆桌'), at: [278, 252], stand: [16, 17], seat: { x: 279, y: 266, dir: 0 } },
     { id: 'chairR', key: 'eat', name: t('Table for two', '小圆桌'), at: [322, 252], stand: [21, 17], seat: { x: 321, y: 266, dir: 2 } },
+    { id: 'toilet', key: 'toilet', name: t('Toilet', '马桶'), at: [168, 226], stand: [10, 15] },
     { id: 'shower', key: 'shower', name: t('Shower', '淋浴'), at: [144, 258], stand: [9, 16], also: [[8, 16]] },   // on the pink bath mat
     { id: 'door', key: 'door', name: t('Front door', '大门'), at: [216, 280], stand: [13, 17] },
     // the lamps, in the same order as `lamps`: walk up to one to switch it on or off

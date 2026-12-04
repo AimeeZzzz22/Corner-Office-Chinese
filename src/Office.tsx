@@ -114,7 +114,7 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null };   // a treat waiting in the fridge; the welcome gift still waiting
+  extras?: { fridge: boolean; surprise: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null; think?: string[] | null };   // a treat waiting in the fridge; the welcome gift still waiting
   onSpot?: (kind: 'food' | 'fridge' | 'surprise') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
   actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
@@ -186,6 +186,9 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
   const editRef = useRef(editing); editRef.current = editing; const rowsRef = useRef(rows); rowsRef.current = rows;
   const [bubble, setBubble] = useState<{ name: string; x: number; y: number; kind: Spot['kind']; key?: HomeAct; id?: string; seat?: Seat; seated?: boolean } | null>(null);
   const sitRef = useRef<string | null>(null);   // the seat the player clicked on: arriving in front of it sits them down
+  // the bed: clicking it walks you to the floor nearest where you clicked, and asks there (it doesn't lie you straight down)
+  const bedRef = useRef<{ id: string; tile: Tile } | null>(null);
+  const hushRef = useRef<string | null>(null);   // "not now" on a spot's bubble: it stays shut until you walk off
   const me = useRef({ ...walker(startAt ?? co.start), goal: null as CoworkerId | null, target: null as Tile | null, wait: 0, stuck: 0, ghost: 0, follow: false, delay: 0, resume: null as Tile | null });
   const npcs = useRef<Npc[] | null>(null);
   const frozenRef = useRef(frozen); frozenRef.current = frozen;
@@ -199,7 +202,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     const g = grid, cv = ref.current!, ctx = cv.getContext('2d')!; ctx.imageSmoothingEnabled = false;
     const bgImg = img(`office_${co.id}.png`), overImg = img(`office_${co.id}_over.png`), fallback = img('player.png');
     const matImg = g.props?.mat ? img(`office_${co.id}_mat.png`) : null;   // home: the yoga mat, unrolled while you work out on it
-    let bg: HTMLImageElement | HTMLCanvasElement = bgImg, over: HTMLImageElement | HTMLCanvasElement = overImg, giftGone = false;
+    let bg: HTMLImageElement | HTMLCanvasElement = bgImg, over: HTMLImageElement | HTMLCanvasElement = overImg, giftGone = false, matP = 0;
     const ready = (i: HTMLImageElement | HTMLCanvasElement) => !(i instanceof HTMLImageElement) || i.complete;
     // the welcome gift sitting on a table in the map picture: once it's opened, paint the table top back over it
     const paintOut = (src: HTMLImageElement) => {
@@ -461,7 +464,10 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       }
 
       // a mini-game bubble shows only while the player stands at its spot
-      const spot = !p.moving && !tourRef.current && !extrasRef.current?.doing && !extrasRef.current?.pose?.lie ? allSpots().find((s) => (s.stand[0] === p.cur[0] && s.stand[1] === p.cur[1]) || ('also' in s && (s as { also?: [number, number][] }).also?.some(([x, y]) => x === p.cur[0] && y === p.cur[1]))) : undefined;
+      if (p.moving || p.path.length) hushRef.current = null;
+      const bed = bedRef.current && bedRef.current.tile[0] === p.cur[0] && bedRef.current.tile[1] === p.cur[1] ? allSpots().find((s) => s.id === bedRef.current!.id) : undefined;
+      const spot0 = !p.moving && !tourRef.current && !extrasRef.current?.doing && !extrasRef.current?.pose?.lie && !extrasRef.current?.pose?.mode ? bed ?? allSpots().find((s) => (s.stand[0] === p.cur[0] && s.stand[1] === p.cur[1]) || ('also' in s && (s as { also?: [number, number][] }).also?.some(([x, y]) => x === p.cur[0] && y === p.cur[1]))) : undefined;
+      const spot = spot0 && hushRef.current === spot0.id ? undefined : spot0;
       const seated = !!poseRef.current;
       setBubble((b) => (spot ? (b && b.name === spot.name && b.id === spot.id && b.seated === seated ? b : { name: spot.name, x: spot.at[0], y: spot.at[1], kind: spot.kind, key: spot.key, id: spot.id, seat: spot.seat, seated }) : b ? null : b));
       // at home: you sit down (or lie on the bed) when you clicked that seat and arrive in front of it; just walking up to
@@ -504,7 +510,23 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       ctx.globalAlpha = 1; ctx.drawImage(bg, 0, 0);
       const wk = co.acts?.find((a) => a.key === 'workout');
       if (g.props?.tv) { const [tx0, ty0, tw0, th0] = g.props.tv as unknown as number[]; drawTvLoop(ctx, tx0 * S, ty0 * S, tw0 * S, th0 * S, t); ctx.imageSmoothingEnabled = false; }
-      if (matImg?.complete && wk && g.props?.mat && p.cur[0] === wk.stand[0] && p.cur[1] === wk.stand[1] && !p.path.length) ctx.drawImage(matImg, g.props.mat[0] * S, g.props.mat[1] * S);
+      // the yoga mat: walk up beside it and it unrolls itself (rolls back up when you leave); out flat while you work out
+      if (matImg?.complete && wk && g.props?.mat) {
+        const want = (p.cur[0] === wk.stand[0] && p.cur[1] === wk.stand[1] && !p.path.length && !p.moving) || extrasRef.current?.pose?.mode === 'workout' ? 1 : 0;
+        matP = want ? Math.min(1, matP + dt / 0.9) : Math.max(0, matP - dt / 0.7);
+        if (matP > 0) {
+          const [mx0, my0] = g.props.mat, mw = matImg.width, mh = matImg.height, e = matP < 1 ? 1 - (1 - matP) ** 2 : 1, h = Math.round(mh * e / S) * S;
+          // the rolled-up mat standing in the corner is gone (laid down): floor from just below covers it
+          if (ready(bg)) ctx.drawImage(bg, (mx0 - 1) * S, (my0 + 22) * S, mw + 2 * S, 22 * S, (mx0 - 1) * S, (my0 - 2) * S, mw + 2 * S, 22 * S);
+          if (h > 0) ctx.drawImage(matImg, 0, 0, mw, h, mx0 * S, my0 * S, mw, h);
+          if (e < 1) {   // the roll, getting thinner as it unrolls
+            const rh = Math.max(2, Math.round(9 * (1 - e) + 3)) * S, ry = my0 * S + h - rh / 2;
+            ctx.fillStyle = '#5b4c9c'; ctx.beginPath(); ctx.roundRect(mx0 * S - 3, ry, mw + 6, rh, rh / 2); ctx.fill();
+            ctx.fillStyle = '#9b8ce0'; ctx.beginPath(); ctx.roundRect(mx0 * S, ry + 3, mw, rh - 6, Math.max(1, rh / 2 - 3)); ctx.fill();
+            ctx.fillStyle = '#b8acf0'; ctx.fillRect(mx0 * S + 3, ry + 4, mw - 6, Math.max(2, rh / 4));
+          }
+        }
+      }
       if (editRef.current && rowsRef.current) {     // label editor: colour every tile by its label
         const col: Record<string, string> = { '#': 'rgba(40,30,40,.55)', S: 'rgba(230,50,50,.45)', T: 'rgba(255,210,0,.6)', '.': 'rgba(60,200,90,.35)' };
         rowsRef.current.forEach((r, y) => [...r].forEach((c, x) => { ctx.fillStyle = col[c]; ctx.fillRect(x * 48 + 2, y * 48 + 2, 44, 44); }));
@@ -567,6 +589,44 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         }
         if (!pose) { drawWalker(p, sheet, 1); return; }
         const f = pose.dir * 6 + (Math.floor(t * 3) % 6), px = Math.round((pose.x - 8) * S), py = Math.round((pose.y - 24) * S);
+        if (pose.mode === 'toilet') {
+          // on the loo, facing out: the top half as usual, the thighs hidden (they point at you), shins and shoes in front
+          // of the bowl. Every few seconds a push: a little shake and a bead of sweat.
+          const fr = 18 * 16, push = t % 3.2 > 2, j = push ? (Math.floor(t * 18) % 2 ? S : -S) : 0;
+          ctx.drawImage(sheet, fr, 0, 16, 23, px + j, py + 5 * S, 48, 23 * S);
+          ctx.drawImage(sheet, fr, 25, 16, 7, px, py + 28 * S, 48, 7 * S);
+          if (push) { const k = (t % 3.2 - 2) / 1.2; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#8fd0ff';
+            for (const sx0 of [-7, 8]) { const dx = (pose.x + sx0) * S, dy = (pose.y - 17 + k * 6) * S; ctx.fillRect(dx, dy, S, 2 * S); ctx.fillRect(dx - S / 2, dy + S, 2 * S, S); }
+            ctx.globalAlpha = 1; }
+          return;
+        }
+        if (pose.mode === 'workout') {
+          // on the mat, round and round: squats, then jumping on the spot, then a side stretch (four seconds each),
+          // counting the reps overhead, with a drop of sweat now and then
+          const fr = 18 * 16, ph = Math.floor(t / 4) % 3, u = (t % 4) / 4, n = Math.floor(u * 4) + 1;
+          ctx.fillStyle = 'rgba(40,30,60,.18)'; ctx.beginPath(); ctx.ellipse(pose.x * S, (pose.y + 8) * S, 8 * S, 2.5 * S, 0, 0, 7); ctx.fill();
+          let headY = pose.y - 24;
+          if (ph === 0) {            // squats: the body sinks, the legs fold (twice round in four seconds)
+            const d = Math.round(((1 - Math.cos(u * Math.PI * 4)) / 2) * 5);
+            ctx.drawImage(sheet, fr, 0, 16, 20, px, py + d * S, 48, 20 * S);
+            ctx.drawImage(sheet, fr, 20, 16, 12, px, py + (20 + d) * S, 48, (12 - d) * S);
+            headY += d;
+          } else if (ph === 1) {     // jumping on the spot, legs going
+            const hop = Math.round(Math.abs(Math.sin(u * Math.PI * 4)) * 6);
+            ctx.drawImage(sheet, (18 + (Math.floor(t * 8) % 6)) * 16, 0, 16, 32, px, py - hop * S, 48, 32 * S);
+            headY -= hop;
+          } else {                   // a side stretch: the top half leans one way, then the other; the legs stay planted
+            const a = Math.sin(u * Math.PI * 2) * 0.3;
+            ctx.drawImage(sheet, fr, 20, 16, 12, px, py + 20 * S, 48, 12 * S);
+            ctx.save(); ctx.translate(px + 24, py + 20 * S); ctx.rotate(a); ctx.drawImage(sheet, fr, 0, 16, 20, -24, -20 * S, 48, 20 * S); ctx.restore();
+          }
+          ctx.font = '700 22px "Pixelify Sans", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.globalAlpha = 1 - (u * 4 % 1) * 0.6; ctx.lineWidth = 5; ctx.strokeStyle = '#3b2e2a'; ctx.fillStyle = '#fff3b0';
+          ctx.strokeText(String(n), (pose.x + 12) * S, (headY - 2 - (u * 4 % 1) * 4) * S); ctx.fillText(String(n), (pose.x + 12) * S, (headY - 2 - (u * 4 % 1) * 4) * S);
+          if (u > 0.5) { const k = (u - 0.5) * 2; ctx.globalAlpha = 1 - k; ctx.fillStyle = '#8fd0ff'; const dx = (pose.x - 7) * S, dy = (headY + 6 + k * 8) * S; ctx.fillRect(dx, dy, S, 2 * S); ctx.fillRect(dx - S / 2, dy + S, 2 * S, S); }
+          ctx.globalAlpha = 1;
+          return;
+        }
         if (pose.lie) {
           // in bed, on your back: the whole head on the pillow (top of the head towards the headboard), face showing;
           // the quilt pulled up to the chin, the body a soft bump under it
@@ -716,6 +776,19 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         const pz = ex.pose ?? poseRef.current;
         if (pz) { ctx.fillStyle = '#dfe6ff'; ctx.font = '700 26px "Pixelify Sans", monospace'; for (let i = 0; i < 3; i++) { const k = (t * 0.5 + i / 3) % 1; ctx.globalAlpha = Math.sin(k * Math.PI); ctx.fillText('z', (pz.x - 6 + k * 14 + i * 2) * S, (pz.y - 12 - k * 22) * S); } ctx.globalAlpha = 1; }
       }
+      const think = extrasRef.current?.think, tp = extrasRef.current?.pose;
+      if (think?.length && tp) {
+        // a thought cloud over your head, its words changing every couple of seconds; little puffs lead up to it
+        const line = think[Math.floor(t / 2.2) % think.length], cx = (tp.x + 10) * S, cy = (tp.y - 33) * S + Math.sin(t * 2) * 3;
+        ctx.font = '700 24px "Pixelify Sans", "PingFang SC", "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = Math.max(90, ctx.measureText(line).width + 40), h = 50;
+        const blob = (grow: number) => { ctx.beginPath(); ctx.roundRect(cx - w / 2 - grow, cy - h / 2 - grow, w + grow * 2, h + grow * 2, h / 2 + grow);
+          for (const [ox, oy, r] of [[-w * 0.25, -h * 0.45, 18], [w * 0.05, -h * 0.55, 22], [w * 0.3, -h * 0.4, 16]]) { ctx.moveTo(cx + ox + r + grow, cy + oy); ctx.arc(cx + ox, cy + oy, r + grow, 0, 7); }
+          ctx.fill(); };
+        ctx.fillStyle = '#3b2e2a'; blob(4); ctx.fillStyle = '#fff'; blob(0);
+        for (const [ox, oy, r] of [[-5, 30, 6], [-9, 42, 4]]) { ctx.fillStyle = '#3b2e2a'; ctx.beginPath(); ctx.arc(cx + ox * S / 3 * 2, cy + oy, r + 3, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + ox * S / 3 * 2, cy + oy, r, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#3b2e2a'; ctx.fillText(line, cx, cy + 2);
+      }
       const doing = extrasRef.current?.doing;
       if (doing && !p.moving) {
         const pz = extrasRef.current?.pose ?? poseRef.current, bx = (pz ? pz.x : p.x) * S, by = ((pz ? pz.y - (pz.lie ? 14 : 22) : p.y) - 30) * S + Math.sin(t * 3) * 4;
@@ -792,10 +865,15 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       const seatHit = co.acts?.filter((a) => a.seat && Math.abs(mx - a.seat.x) < (a.seat.lie ? 22 : 9) && my > a.seat.y - (a.seat.lie ? 22 : 18) && my < a.seat.y + 8)
         .sort((a, b) => Math.abs(mx - a.seat!.x) - Math.abs(mx - b.seat!.x))[0];
       const near = allSpots().filter((s) => Math.abs(mx - s.at[0]) < 16 && Math.abs(my - (s.at[1] - 13)) < 22).sort((a, b) => Math.hypot(mx - a.at[0], my - a.at[1] + 13) - Math.hypot(mx - b.at[0], my - b.at[1] + 13))[0];
-      const spot = marker ?? (seatHit ? allSpots().find((s) => s.id === seatHit.id) : undefined) ?? near;
+      // a click on the yoga mat itself (rolled up or not) means the mat: you go and stand beside it
+      const mr = grid.props?.mat, onMat = mr && co.acts && mx >= mr[0] - 2 && mx < mr[0] + 18 && my >= mr[1] - 4 && my < mr[1] + 58 ? allSpots().find((s) => s.key === 'workout') : undefined;
+      const spot = marker ?? (seatHit ? allSpots().find((s) => s.id === seatHit.id) : undefined) ?? onMat ?? near;
       const tile: Tile = [Math.floor(mx / T), Math.floor(my / T)];
       target = spot && rt.pathTo(spot.stand) ? spot.stand : rt.pathTo(tile) ? tile : rt.nearest(mx, my);
-      sitRef.current = seatHit && spot && (spot as unknown as { id: string }).id === seatHit.id ? seatHit.id : null;   // only a click on the seat itself sits you down
+      sitRef.current = seatHit && !seatHit.seat!.lie && spot && (spot as unknown as { id: string }).id === seatHit.id ? seatHit.id : null;   // only a click on the seat itself sits you down
+      // the bed: walk to the spot of floor nearest the click (straight-line), stand there, and the bubble asks whether to sleep
+      bedRef.current = null;
+      if (seatHit?.seat!.lie) { target = rt.nearest(mx, my); bedRef.current = { id: seatHit.id, tile: target }; }
     }
     const path = rt.pathTo(target); if (!path) return;
     if (path.length > 1) poseRef.current = null;
@@ -820,12 +898,13 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           {bubble.kind === 'food' && <button className="bubble-btn" onClick={() => onSpot?.('food')}>{t('See the menu', '看看菜单')}</button>}
           {bubble.kind === 'fridge' && (extras?.fridge ? <button className="bubble-btn" onClick={() => onSpot?.('fridge')}>{t('Take a look', '看一看')}</button> : <span>{t("Just milk and someone's lunch today.", '今天只有牛奶和某人的午饭。')}</span>)}
           {bubble.kind === 'surprise' && <button className="bubble-btn" onClick={() => onSpot?.('surprise')}>{t('Open it', '打开')}</button>}
-          {bubble.kind === 'act' && bubble.key && bubble.seat && !bubble.seated && (
+          {bubble.kind === 'act' && bubble.key && bubble.seat && !bubble.seated && !bubble.seat.lie && (
             <div className="bubble-btns"><button className="bubble-btn" onClick={() => { sitRef.current = bubble.id ?? null; poseRef.current = bubble.seat!; }}>{bubble.seat.lie ? t('Lie down', '躺下') : t('Sit down', '坐下')}</button></div>)}
-          {bubble.kind === 'act' && bubble.key && !(bubble.seat && !bubble.seated) && (() => {
+          {bubble.kind === 'act' && bubble.key && !(bubble.seat && !bubble.seated && !bubble.seat.lie) && (() => {
             const m = actMenu && bubble.id ? actMenu(bubble.id) : [{ id: bubble.key, label: actLabel(bubble.key) }];
             if (typeof m === 'string') return <span>{m}</span>;
-            return <div className="bubble-btns">{m.map((a) => <button key={a.id} className="bubble-btn" onClick={() => onAct?.(bubble.key!, bubble.id, a.id)}>{a.label}</button>)}</div>;
+            return <div className="bubble-btns">{m.map((a) => <button key={a.id} className="bubble-btn" onClick={() => onAct?.(bubble.key!, bubble.id, a.id)}>{a.label}</button>)}
+              {bubble.seat?.lie && <button className="bubble-btn ghost" onClick={() => { hushRef.current = bubble.id ?? null; setBubble(null); }}>{t('Not now', '先不了')}</button>}</div>;
           })()}
         </div>
       )}
