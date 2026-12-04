@@ -151,7 +151,7 @@ type Others = { o: string; f: Foot; s: number }[];
 /** everything else's foot, worked out once (dragging tries many spots against the same desk) */
 export const feetOf = (itemId: string, place: Record<string, string | null>): Others =>
   Object.entries(place).filter(([id, o]) => o && id !== itemId).map(([id, o]) => { const f = foot(id, o!); return { o: o!, f, s: surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4) }; });
-const FRONT = 8, BACK = 17;   // how far out over a front edge a thing may stand, and how far it keeps off a back edge
+const FRONT = 7, BACK = 19;   // how far out over a front edge a thing may stand, and how far it keeps off a back edge
 /** every touching point of the outline is on one surface the thing may go on */
 function onSurface(itemId: string, f: Foot): number {
   const s = surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4) || surfAt(f.x, f.y - FRONT); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
