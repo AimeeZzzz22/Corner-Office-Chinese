@@ -51,3 +51,16 @@ d = ImageDraw.Draw(keep)
 for x0, y0, x1, y1 in [(584, 292, 696, 364), (628, 360, 652, 374), (612, 372, 668, 388)]:
   d.rectangle([x0 - MON[0], y0 - MON[1], x1 - MON[0] - 1, y1 - MON[1] - 1], fill=255)
 mon.putalpha(keep); mon.save('public/assets/ob/starter/monitor.png')
+
+# the desk without the monitor (for when a riser lifts it): the parts behind it are all 2:1 lines, so each hidden pixel
+# is copied from the column just beside the monitor, slid along the slope (left half rises to the right, right half
+# falls), meeting at the corner
+src = Image.open(SRC).convert('RGBA'); a = np.array(src); out_a = a.copy()
+L, R = MON[0] - 2, MON[2] + 1
+for x in range(MON[0] - 1, MON[2] + 1):
+  for y in range(MON[1] - 2, MON[3] + 2):
+    if x < 640: sy, sx = int(round(y + 0.5 * (x - L))), L      # lines rise to the right: the same line is lower at L
+    else: sy, sx = int(round(y + 0.5 * (R - x))), R             # lines fall to the right: the same line is lower at R
+    if y >= 372 and x >= 640: sy, sx = y, L                     # plain desk top under the stand (the mouse is in the way on the right)
+    if 0 <= sy < a.shape[0]: out_a[y, x] = a[sy, sx]
+Image.fromarray(out_a).save('public/assets/ob/starter/back_nomon.png')

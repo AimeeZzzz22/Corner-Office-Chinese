@@ -5,7 +5,7 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
+import { ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, riserLift, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
@@ -37,18 +37,19 @@ function hangPoints(atlas: HTMLImageElement, src: [number, number, number, numbe
   let l = 0, r = w - 1; while (l < w - 1 && !on(l, row)) l++; while (r > 0 && !on(r, row)) r--;
   const out = { top, row, l, r }; hangCache.set(key, out); return out;
 }
-type Pics = { back: HTMLImageElement; front: HTMLImageElement; mon: HTMLImageElement; pet: HTMLImageElement; atlas: HTMLImageElement; items: Record<string, HTMLImageElement>; treats: Record<string, HTMLImageElement> };
+type Pics = { back: HTMLImageElement; front: HTMLImageElement; mon: HTMLImageElement; backNoMon: HTMLImageElement; pet: HTMLImageElement; atlas: HTMLImageElement; items: Record<string, HTMLImageElement>; treats: Record<string, HTMLImageElement> };
 function usePics(pet: string): Pics {
   const ref = useRef<Pics | null>(null);
   if (!ref.current) {
     const ld = (p: string) => { const i = new Image(); i.src = A + p; return i; };
-    ref.current = { back: ld('ob/starter/back.png'), front: ld('ob/starter/front.png'), mon: ld('ob/starter/monitor.png'), pet: ld(`ob/pets/${pet}.png`), atlas: ld('blind/items.png'), items: Object.fromEntries(ITEMS.map((i) => [i.id, ld(`ob/starter/${i.id}.png`)])),
+    ref.current = { back: ld('ob/starter/back.png'), front: ld('ob/starter/front.png'), mon: ld('ob/starter/monitor.png'), backNoMon: ld('ob/starter/back_nomon.png'), pet: ld(`ob/pets/${pet}.png`), atlas: ld('blind/items.png'), items: Object.fromEntries(ITEMS.map((i) => [i.id, ld(`ob/starter/${i.id}.png`)])),
       treats: Object.fromEntries(ALL_TREATS.map((t) => [t.key, ld(`ob/treats/${t.key}.png`)])) };
   }
   if (!ref.current.pet.src.endsWith(`${pet}.png`)) ref.current.pet.src = `${A}ob/pets/${pet}.png`;
   return ref.current;
 }
 const isLamp = (id: string) => id === 'lamp' || id.startsWith('bb:lamp:');
+const BEAM_LAMPS = new Set(['lamp']);   // lamps that shine down (a shade over a bulb); the rest glow all round
 // read a thing's outline from its picture: per column, the lowest drawn pixel (see deskSlots Profile)
 const profCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
 function readProfile(pics: Pics, id: string) {
@@ -75,14 +76,19 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   // load) would otherwise build up and slide the whole desk off to one side
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
   x.clearRect(0, 0, W, H);
-  if (pics.back.complete) x.drawImage(pics.back, 0, 0);
+  // a riser under the monitor lifts it: the desk is drawn without the monitor, then the riser, then the monitor on top
+  const rz = riserLift(place);
+  if (rz ? pics.backNoMon.complete : pics.back.complete) x.drawImage(rz ? pics.backNoMon : pics.back, 0, 0);
   if (opts.glow) { x.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4) ** 2; x.drawImage(opts.glow, 0, 0); x.globalAlpha = 1; }   // dragging: a pulsing ring round every surface it may stand on
   const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
   if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
   for (const [id] of ents) if (!hasProfile(id)) readProfile(pics, id);   // each thing's outline, once its picture is in
-  const on = ents.filter(([, sl]) => sl).map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!); return { it: item(id), tu, ghost, at: drawAt(id, sl!), lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
+  const on = ents.filter(([, sl]) => sl && sl !== 'riser').map(([id, sl, ghost]) => { const tu = tuneOf(id, sl!); return { it: item(id), tu, ghost, at: drawAt(id, sl!), lean: slot(sl!).lean ?? 0, right: groupOf(sl!).endsWith('-r') }; }).sort((a, b) => a.at[1] - b.at[1]);
   // the monitor stands in the desk's corner: things on the top shelf behind it are drawn first, then it goes over them
-  let monDone = false; const mon = () => { if (!monDone && pics.mon.complete) { x.save(); x.globalAlpha = 1; x.filter = 'none'; x.drawImage(pics.mon, 584, 292); x.restore(); } monDone = true; };
+  let monDone = false; const mon = () => { if (monDone) return; monDone = true; x.save(); x.globalAlpha = 1; x.filter = 'none';
+    if (rz) { const it = item(rz.id), tu = tuneOf(rz.id, 'riser'), [ax, ay] = drawAt(rz.id, 'riser'), bw = it.box[2] * tu.k, bh = it.box[3] * tu.k;   // the riser, then the monitor on it
+      if (it.src && pics.atlas.complete) { if (tu.flip) { x.translate(ax * 2, 0); x.scale(-1, 1); } x.globalAlpha = opts.lifted === rz.id ? 0.25 : 1; x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], ax - bw / 2, ay - bh, bw, bh); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; } }
+    if (pics.mon.complete) x.drawImage(pics.mon, 584, 292 - (rz && opts.lifted !== rz.id ? rz.lift : 0)); x.restore(); };
   for (const { it, at, lean, tu, right, ghost } of on) {
     if (at[1] > 388) mon();
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
@@ -125,10 +131,25 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   for (const { it, at, tu, ghost } of on) {
     const g = getProfile(it.id)?.glow; if (!g || ghost || opts.lifted === it.id) continue;
     const bw = it.box[2] * tu.k, bh = it.box[3] * tu.k, gx = at[0] + (tu.flip ? 0.5 - g.u : g.u - 0.5) * bw, gy = at[1] - bh + g.v * bh, r = g.r * bw * 2.2, [cr, cg, cb] = g.c;
+    const fy = at[1] - (getProfile(it.id)?.pad ?? 0) * bh;   // its visible bottom: the surface it stands on
+    if (BEAM_LAMPS.has(it.id)) {
+      // a desk lamp: a soft beam from the bulb straight down, widening, and a warm pool where it lands
+      const top = gy + bh * 0.04, w0 = bw * 0.14, w1 = bw * 0.62, beam = x.createLinearGradient(0, top, 0, fy);
+      beam.addColorStop(0, `rgba(${cr},${cg},${cb},0.30)`); beam.addColorStop(1, `rgba(${cr},${cg},${cb},0.06)`);
+      x.fillStyle = beam; x.beginPath(); x.moveTo(gx - w0 / 2, top); x.lineTo(gx + w0 / 2, top); x.lineTo(gx + w1 / 2, fy); x.lineTo(gx - w1 / 2, fy); x.closePath(); x.fill();
+      const bulb = x.createRadialGradient(gx, gy, 0, gx, gy, bw * 0.22);
+      bulb.addColorStop(0, `rgba(${cr},${cg},${cb},0.35)`); bulb.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      x.fillStyle = bulb; x.fillRect(gx - bw, gy - bw, bw * 2, bw * 2);
+      const pr = w1 * 0.75; x.save(); x.translate(gx, fy); x.scale(1, 0.4);
+      const pool = x.createRadialGradient(0, 0, 0, 0, 0, pr); pool.addColorStop(0, `rgba(${cr},${cg},${cb},0.32)`); pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      x.fillStyle = pool; x.fillRect(-pr, -pr, pr * 2, pr * 2); x.restore();
+      continue;
+    }
+    // a round lamp (globe, lava, mushroom): a soft halo all round the lit part, and a faint pool below
     const halo = x.createRadialGradient(gx, gy, 0, gx, gy, r);
     halo.addColorStop(0, `rgba(${cr},${cg},${cb},0.30)`); halo.addColorStop(0.45, `rgba(${cr},${cg},${cb},0.12)`); halo.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
     x.fillStyle = halo; x.fillRect(gx - r, gy - r, r * 2, r * 2);
-    const fy = at[1] - (getProfile(it.id)?.pad ?? 0) * bh, pr = bw * 0.95;   // its visible bottom
+    const pr = bw * 0.95;
     x.save(); x.translate(at[0], fy); x.scale(1, 0.42);
     const pool = x.createRadialGradient(0, 0, 0, 0, 0, pr);
     pool.addColorStop(0, `rgba(${cr},${cg},${cb},0.22)`); pool.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
@@ -255,7 +276,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
       const [dx, dy] = toDesk(e.clientX, e.clientY), ax = dx + h.ox, ay = dy + h.oy, cand = candRef.current ?? (freeKinds(h.id) ? findSpot(h.id, ax, ay, { ...place, [h.id]: null }) : null);   // right where it was shown, or just beside it
       if (cand) { putAt(h.id, cand); if (!h.from) setDrawer(false); step(2); return; }
       let best: string | null = null, bd = 80;
-      for (const sl of openSlots(h.id, h.from).filter((x) => x.kind === 'wall' || x.kind === 'pet')) {   // walls and beside the pet keep their set spots
+      for (const sl of openSlots(h.id, h.from).filter((x) => x.kind === 'wall' || x.kind === 'pet' || x.kind === 'riser')) {   // walls and beside the pet keep their set spots
         const d = Math.hypot(sl.at[0] - ax, sl.at[1] - ay); if (d < bd) { bd = d; best = sl.id; } }
       if (best && best !== h.from) { putAt(h.id, best); if (!h.from) setDrawer(false); step(2); }
     };
@@ -264,7 +285,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
   }, [held?.id, held?.dragging, place]);
 
   const showFor = held?.dragging ? held : placing;
-  const marks = showFor ? openSlots(showFor.id, showFor.from).filter((x) => !held?.dragging || x.kind === 'wall' || x.kind === 'pet') : [];
+  const marks = showFor ? openSlots(showFor.id, showFor.from).filter((x) => !held?.dragging || x.kind === 'wall' || x.kind === 'pet' || x.kind === 'riser') : [];
   const stored = s.desk.filter((d) => !place[d]);
   const left = STARTER.filter((g) => !s.desk.includes(g.id));
   const all = left.length === 0;
@@ -289,7 +310,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); setPetOpen(true); }} aria-label={t('Your pet', '你的宠物')} />}
         {hearts > 0 && <span key={hearts} className="pet-hearts" style={pct(496, 662)}><i>❤️</i><i>❤️</i><i>❤️</i></span>}
         {/* your computer: click it to use it */}
-        {mode === 'desk' && <button className="pc-hot" style={{ ...pct(585, 288), width: `${(110 / W) * 100}%`, height: `${(98 / H) * 100}%` }}
+        {mode === 'desk' && <button className="pc-hot" style={{ ...pct(585, 288 - (riserLift(place)?.lift ?? 0)), width: `${(110 / W) * 100}%`, height: `${(98 / H) * 100}%` }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Tasklet', '任务夹')}</span>{(() => { const c = s.chat.filter((m) => m.from !== 'me' && m.id > s.chatSeen).length, n = s.notes.length + c; return n > 0 && <i className="pc-mailflag"><b>{c ? '💬' : '✉'}</b>{n}</i>; })()}</button>}
         {/* spots an item can go: shown while one is picked up */}
         {marks.map((sl) => (
@@ -513,11 +534,11 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
 }
 
 // ---------------- testing: where each thing may go, and its size / facing / position in one spot, one side or everywhere
-const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌子上层')], ['shelf', t('Wall shelf', '墙架')], ['wall', t('Wall', '墙上')], ['pet', t('By the pet', '宠物旁边')]] as const;
+const KINDS = [['desk', t('Desk', '桌面')], ['upper', t('Desk top shelf', '桌子上层')], ['shelf', t('Wall shelf', '墙架')], ['wall', t('Wall', '墙上')], ['pet', t('By the pet', '宠物旁边')], ['riser', t('Under the monitor', '显示器下面')]] as const;
 const KIND_NAME: Record<string, string> = Object.fromEntries(KINDS);
 const sideName = (sl: string) => (groupOf(sl).endsWith('-l') ? t('left ', '左边') : t('right ', '右边'));
 /** "Left desk 2", "右边墙架 1" */
-export const spotName = (sl: string) => { if (isFree(sl)) return `${sideName(sl)}${KIND_NAME[slot(sl).kind]}${t(' · placed freely', ' · 自由摆放')}`; const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
+export const spotName = (sl: string) => { if (slot(sl).kind === 'riser') return KIND_NAME.riser; if (isFree(sl)) return `${sideName(sl)}${KIND_NAME[slot(sl).kind]}${t(' · placed freely', ' · 自由摆放')}`; const sp = slot(sl), same = SLOTS.filter((x) => groupOf(x.id) === groupOf(sl)); return `${sideName(sl)}${KIND_NAME[sp.kind]} ${same.indexOf(sp) + 1}`; };
 function TunePanel({ id, sl, pool, close, refit, put }: { id: string; sl: string; pool: string[]; close: () => void; refit: () => void; put: (id: string, sl: string) => void }) {
   const grp = groupOf(sl);
   const [scope, setScope] = useState<'here' | 'side' | 'all'>(ownTune(id, sl) ? 'here' : ownTune(id, grp) ? 'side' : ownTune(id, '*') ? 'all' : 'side');

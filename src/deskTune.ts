@@ -3,6 +3,8 @@
 // this browser (localStorage 'deskTune') and can copy them out, to be written into BAKED below for everyone.
 export interface Tune { k?: number; flip?: boolean; dx?: number; dy?: number; flat?: boolean }   // flat: lying down on the surface
 export const BAKED: Record<string, Tune> = {   // set by the player in the tuner (2026-12-02/03, incl. whole-side tunes)
+  // monitor risers, under the monitor (sized to sit under its foot)
+  'bb:riser:book_riser@riser': { k: 1.6 }, 'bb:riser:wood_riser@riser': { k: 1.5 }, 'bb:riser:fairy_riser@riser': { k: 0.9 },
   'bb:small:film_camera@shelf-rb1': { flip: true, dx: 2, dy: 14, k: 0.7 },
   'bb:fav:rio@*': { k: 1.6, flat: true },   // the idea notebook lies open, flat on the desk
   'bb:small:pen_cup@shelf-rt2': { k: 0.8, dx: -2, dy: 4 },

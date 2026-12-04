@@ -7,7 +7,7 @@ import { TOYS } from './pet';
 // Each item lists the kinds of slot it may go in, so a mug can be kept off the wall shelves, say.
 // To add a slot or let an item go somewhere new, edit the lists below.
 
-export type SlotKind = 'desk' | 'upper' | 'shelf' | 'wall' | 'pet';   // pet: on the floor beside your pet, for its toys   // upper: the top of the desk's raised back
+export type SlotKind = 'desk' | 'upper' | 'shelf' | 'wall' | 'pet' | 'riser';   // riser: under the monitor, lifting it   // pet: on the floor beside your pet, for its toys   // upper: the top of the desk's raised back
 
 export interface Slot { id: string; kind: SlotKind; at: [number, number]; lean?: -1 | 1 }   // lean: which wall a hanging picture is on (it slants with the wall)
 export const SLOTS: Slot[] = [
@@ -28,6 +28,8 @@ export const SLOTS: Slot[] = [
   // on the floor either side of the pet, for its toys
   { id: 'pet-l1', kind: 'pet', at: [410, 752] },
   { id: 'pet-r1', kind: 'pet', at: [585, 752] },
+  // under the monitor: a riser (monitor stand) goes here and lifts the monitor
+  { id: 'riser', kind: 'riser', at: [640, 393] },
   // the four wall shelves, two spots each
   { id: 'shelf-lt1', kind: 'shelf', at: [288, 268] },
   { id: 'shelf-lt2', kind: 'shelf', at: [384, 220] },
@@ -88,7 +90,7 @@ const BLIND = new Map<string, DeskItem>();
 const SIZE: Record<string, number> = { 'small:file_box': 1.4, 'wide:snack_organiser': 2.6, 'wide:perfume_tray': 2.4, 'wide:tea_set': 2.4, 'wide:record_player': 2.6, 'wide:sewing_machine': 2.4, 'small:desk_calendar': 1.6, 'small:film_camera': 1.6, 'small:pumpkin_mug': 1.6, 'small:polaroids': 1.7, 'small:washi_tape': 1.6 };
 export function registerBlind(list: { id: string; name: string; x: number; y: number; w: number; h: number }[]) {
   for (const i of list) if (deskable(i.id)) { const k = SIZE[i.id] ?? 2; BLIND.set(bbId(i.id), { id: bbId(i.id), name: i.name, line: '', box: [0, 0, Math.round(i.w * k), Math.round(i.h * k)], src: [i.x, i.y, i.w, i.h], sk: k,
-    fits: TOYS.includes(i.id) ? ['pet'] : /^wall_/.test(i.id) ? ['wall'] : /^trailing/.test(i.id) ? ['shelf'] : ['desk', 'shelf'], home: '', starter: false }); }   // toys go beside the pet
+    fits: TOYS.includes(i.id) ? ['pet'] : /^riser:/.test(i.id) ? ['riser'] : /^wall_/.test(i.id) ? ['wall'] : /^trailing/.test(i.id) ? ['shelf'] : ['desk', 'shelf'], home: '', starter: false }); }   // toys go beside the pet
 }
 const baseItem0 = (id: string): DeskItem => ITEMS.find((i) => i.id === id) ?? BLIND.get(id) ?? { id, name: '', line: '', box: [0, 0, 48, 48], fits: ['desk', 'shelf'], home: '', starter: false };
 // anything that can stand on the desk can also stand on the desk's top shelf (the raised back), unless the tuner says otherwise
@@ -218,6 +220,14 @@ export function surfGlow(itemId: string): HTMLCanvasElement | null {
   const c = document.createElement('canvas'); c.width = SW; c.height = SH; const x = c.getContext('2d')!;
   x.shadowColor = 'rgba(255, 190, 70, 1)'; x.shadowBlur = 16; x.drawImage(line, 0, 0); x.drawImage(line, 0, 0); x.shadowBlur = 6; x.drawImage(line, 0, 0);
   glowCache.set(key, c); return c;
+}
+/** how far a riser lifts the monitor: where on it the monitor's foot rests (from its top, as a share of its height) */
+const RISER_REST: Record<string, number> = { 'bb:riser:book_riser': 0.3, 'bb:riser:wood_riser': 0.25, 'bb:riser:fairy_riser': 0.35 };
+export function riserLift(place: Record<string, string | null>): { id: string; lift: number } | null {
+  const id = Object.keys(place).find((k) => place[k] === 'riser'); if (!id) return null;
+  const tu = tuneOf(id, 'riser'), h = item(id).box[3] * tu.k, pad = PROFILE.get(id)?.pad ?? 0, vis = h * (1 - pad);
+  const top = 393 + tu.dy - vis, rest = top + vis * (RISER_REST[id] ?? 0.3);
+  return { id, lift: Math.max(0, Math.round(388 - rest)) };
 }
 export const freeKinds = (itemId: string) => item(itemId).fits.some((k) => k === 'desk' || k === 'upper' || k === 'shelf');
 
