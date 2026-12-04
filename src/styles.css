@@ -2047,3 +2047,4 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .mg-result { display: flex; align-items: center; gap: 16px; background: var(--soft); border-radius: 12px; padding: 14px 18px; }
 .mg-result .mg-said { display: grid; gap: 4px; flex: 1; } .mg-result .pix { font-size: 24px; } .mg-result .reward { font-size: 22px; white-space: nowrap; }
 .mg-intro { width: 460px; padding: 22px 26px; display: grid; gap: 12px; justify-items: start; }
+.settings .sub-opt { padding-left: 22px; font-size: 13px; } .settings .sub-opt:has(input:disabled) { opacity: 0.5; }

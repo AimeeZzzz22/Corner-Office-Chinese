@@ -4,7 +4,7 @@ import { piggyToday } from './BlindBox';
 import { hhmm, officeClock, people, statusOf } from './clock';
 import { COMPANIES, COWORKERS, CoworkerId, PRACTICE_PAY, coinsAt, pay } from './data';
 import { gEmit } from './Guide';
-import { Note, Save } from './state';
+import { Note, Save, suitsMins } from './state';
 import { play } from './sfx';
 import { ZH, t as tx } from './lang';
 import { ChatMsg, fmtClock, focusOn, minsNow, rulesOf, ruled } from './work';
@@ -116,7 +116,7 @@ function Tasklet({ s, name, chrome, take, tab0, practice }: { s: Save; name: str
                           <div className="pc-mins pix">{t.mins}<small>{tx('min', '分钟')}</small></div>
                           <Head id={t.who} size={34} />
                           <div className="pc-what"><b>{c.jobs[t.job].title}</b><span>{ZH ? `帮${c.name} · ${c.role}` : `For ${c.name} · ${c.role}`}</span></div>
-                          {s.quiz.focus === t.mins && <span className="suits static">{tx('Suits you', '适合你')}</span>}
+                          {suitsMins(s) === t.mins && <span className="suits static">{tx('Suits you', '适合你')}</span>}
                           <div className="pc-pay">+{coinsAt(pay(t.mins), s.xp)} {tx('coins', '金币')}<br /><span>{tx('+1/10 heart', '+1/10 颗心')}</span></div>
                           <button className="btn primary pc-take" onClick={() => { tap(); take({ mins: t.mins, who: t.who, job: t.job }); }}>{tx('Take', '接单')}</button>
                         </div>); })}

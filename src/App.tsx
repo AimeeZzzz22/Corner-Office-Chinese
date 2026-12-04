@@ -2,9 +2,9 @@ import { setMusic } from './bgm';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Office from './Office';
 import { COMPANIES, COWORKERS, CompanyId, HOME, HomeAct, SHOWER_POSE, TOILET_POSE, WORKOUT_POSE, TEST_ANYTIME, DEV, officeOpen, CoworkerId, GRADES, GRADE_NAME, HEART_POINTS, PRACTICE_PAY, RAISE, TASK_TYPES, TYPE_LABEL, TaskType, coinsAt, gradeOf, pay, xpAt } from './data';
-import { Order, Result, Save, fresh, load, newTray, store, wipe } from './state';
+import { Order, Result, Save, fresh, load, newTray, store, suitsMins, wipe } from './state';
 import { play, setSound } from './sfx';
-import { Badge, Booth, Offer, Quiz, TourCard, Vibe } from './Onboarding';
+import { Badge, Booth, Offer, TourCard, Vibe } from './Onboarding';
 import DeskView, { PLANT, WorkScene } from './Desk';
 import { DEFAULT_LOOK, Parts, bathSheet, compose, loadParts } from './look';
 import { TOUR } from './obdata';
@@ -215,7 +215,7 @@ export default function App() {
   const co = COMPANIES[s.company], host = COWORKERS[co.host], myLabels = s.labelsBy[s.company] ?? null;
   const onLabels = useCallback((rows: string[], d: string[]) => { setCopied(false); setS((o) => ({ ...o, labelsBy: { ...o.labelsBy, [o.company]: rows.join() === d.join() ? undefined : rows } })); }, []);
   const setLabels = (rows: string[] | undefined) => setS((o) => ({ ...o, labelsBy: { ...o.labelsBy, [o.company]: rows } }));
-  useEffect(() => { store(s); setSound(s.sound, s.quiz.sound === 'chime'); }, [s]);
+  useEffect(() => { store(s); setSound(s.sound, s.chimeOnly); }, [s]);
   // testing the desk: own one of every thing that can go on a desk (the first-day gifts and every blind-pack and shop
   // thing), then either keep them all in the backpack or scatter a random one into every spot, and open the desk view
   const deskTest = (how: 'pack' | 'fill') => {
@@ -381,6 +381,7 @@ export default function App() {
         <div className="card settings">
           {DEV && <label><input type="checkbox" checked={s.fast} disabled={s.phase === 'work'} onChange={(e) => up({ fast: e.target.checked })} /> {t('Fast demo time (1 minute = 1 second)', '快速演示时间（1 分钟 = 1 秒）')}</label>}
           <label><input type="checkbox" checked={s.sound} onChange={(e) => up({ sound: e.target.checked })} /> {t('Sound', '声音')}</label>
+          <label className="sub-opt"><input type="checkbox" checked={s.chimeOnly} disabled={!s.sound} onChange={(e) => up({ chimeOnly: e.target.checked })} /> {t("Only a chime when time's up", '只在时间到时响一声')}</label>
           <label className="music-row"><input type="checkbox" checked={s.music} onChange={(e) => up({ music: e.target.checked })} /> {t('Music', '背景音乐')}
             <input type="range" min={0} max={1} step={0.05} value={s.musicVol} disabled={!s.music} onChange={(e) => up({ musicVol: +e.target.value })} aria-label={t('Music volume', '音乐音量')} /></label>
           {(s.phase === 'free' || s.phase === 'desk') && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ guide: 0, tipsSeen: [] }); }}>{t('Replay the first-day guide', '重看新手引导')}</button>}
@@ -416,10 +417,7 @@ export default function App() {
       {s.phase === 'tour' && <TourCard ready={tourReady === s.tourStop} top={!!stopZone && stopZone[1] + stopZone[3] / 2 > 190} co={s.company} stop={s.tourStop} go={(i) => { setTourReady(-1); up({ tourStop: i }); }} skip={() => up({ phase: 'badge' })} done={() => up({ phase: 'badge' })} />}
       {s.phase === 'booth' && <Booth s={s} parts={parts} up={up} first={!s.lookDone} done={() => up(s.lookDone ? { phase: 'badge' } : { phase: 'tour', tourStop: 0, lookDone: true })} />}
       {s.phase === 'badge' && <Badge s={s} sheet={sheet} retake={() => up({ phase: 'booth' })} next={() => up({ phase: 'vibe' })} />}
-      {s.phase === 'vibe' && <Vibe s={s} sheet={sheet} up={up} next={() => up({ phase: 'quiz' })} />}
-      {s.phase === 'quiz' && <Quiz s={s} up={up} finish={() => {
-        up({ phase: 'gifts', firstOrder: true, sound: s.quiz.sound !== 'silent', music: s.quiz.sound === 'soft' || s.quiz.sound === null });
-      }} />}
+      {s.phase === 'vibe' && <Vibe s={s} sheet={sheet} up={up} next={() => up({ phase: 'gifts', firstOrder: true })} />}
 
       {shop && <Shop s={s} up={up} tab={shop} close={() => setShop(null)} />}
       {spot === 'game' && s.phase === 'free' && <MiniGame s={s} up={up} close={() => setSpot(null)} />}
@@ -597,7 +595,7 @@ function Tray({ s, name, pick, back, next }: { s: Save; name: string; pick: (p: 
       <div className="slips">
         {s.tray.map((t) => { const c = COWORKERS[t.who], on = !custom && p.mins === t.mins; return (
           <button key={t.mins} className={on ? 'slip on' : 'slip'} onClick={() => pick({ mins: t.mins, who: t.who, job: t.job })}>
-            {s.quiz.focus === t.mins && <span className="suits">{tr('Suits you', '适合你')}</span>}
+            {suitsMins(s) === t.mins && <span className="suits">{tr('Suits you', '适合你')}</span>}
             <div className="mins"><span className="pix">{t.mins}</span> {tr('min', '分钟')}</div>
             <div className="for"><Head id={t.who} size={30} /><b>{tr('For ', '帮')}{c.name}</b></div>
             <div className="job">{c.jobs[t.job].title}</div>

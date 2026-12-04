@@ -14,7 +14,7 @@ export interface Order {
   practice?: boolean;                         // the guide's 1-minute practice order
 }
 export interface Result { finished: boolean; coins: number; xp: number; promoted?: number; bonus?: string[]; who: CoworkerId | null; heartBefore: number; heartAfter: number; minutes: number }
-// onboarding: offer letter -> first-day look -> welcome tour -> badge photo -> work vibe -> work style quiz -> first work order
+// onboarding: offer letter -> first-day look -> welcome tour -> badge photo -> work vibe -> desk gifts -> first work order
 // one finished or stopped work order, kept for the desk computer's history
 // a letter in the mail: a coworker's thank-you when a new heart fills, or the end-of-week payday envelope
 export interface Note { id: number; kind: 'thanks' | 'payday' | 'welcome' | 'recap' | 'birthday'; from: CoworkerId | null; level: number; coins: number; week: string }
@@ -67,7 +67,8 @@ export interface Save {
   notes: Note[]; mailbox: Note[]; payWeek: string;
   started: number; recapWeek: string;        // when this save first started; the last week a "your week" letter was sent (the recap unlocks after 7 days)
   finds: { id: string; at: number }[];       // blind pack finds with their time, for the weekly journal (the newest 80)   // letters waiting in the mail (thank-you notes, payday), and the last week that was paid
-  games: { plays: number; best: number; intro: boolean };   // the mini-game: rounds played, best score, and whether its coworker has asked for help yet
+  games: { plays: number; best: number; intro: boolean };
+  chimeOnly: boolean;   // sound: only the time's-up chime, no other sounds (Settings)   // the mini-game: rounds played, best score, and whether its coworker has asked for help yet
   surprise: 'none' | 'waiting' | 'opened';   // the welcome gift in the office, after onboarding   // things won from blind boxes, with how many of each   // where each unwrapped item is: a slot id (see deskSlots.ts), or null when it's in storage
 }
 
@@ -81,7 +82,7 @@ export const fresh = (): Save => {
   const company: CompanyId = Math.random() < 0.5 ? 'stitchlight' : 'moonpuff';      // the offer letter comes from a random company
   return { v: 1, name: '', coins: 0, xp: 0, company, hearts: zero(), ordersDone: zero(), tray: newTray(company), picked: null, order: null, result: null, phase: 'offer', fast: false, sound: true, music: true, musicVol: 0.6, labelsBy: {},
     look: { ...DEFAULT_LOOK }, pet: 'orange_cat', birthday: null, badgeNo: `${String(Math.floor(Math.random() * 9000) + 1000)}`, vibe: null, vibeDraws: 0,
-    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, games: { plays: 0, best: 0, intro: false }, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
+    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, games: { plays: 0, best: 0, intro: false }, chimeOnly: false, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
 };
 
 const KEY = ZH ? 'corner-office-demo-v1-zh' : 'corner-office-demo-v1';   // both sites share one origin on GitHub Pages
@@ -121,6 +122,8 @@ export function load(): Save {
       if (s.rested === undefined) out.rested = '';
       if (!Array.isArray(s.lamps)) out.lamps = [true, true, true, true];
       if (!s.games) out.games = { plays: 0, best: 0, intro: false };
+      if (typeof s.chimeOnly !== 'boolean') out.chimeOnly = s.quiz?.sound === 'chime';
+      if ((s.phase as string) === 'quiz') out.phase = 'gifts';   // the work style quiz is gone: straight on to the desk
       if (!DEV) out.fast = false;   // fast demo time is a developer tool
       if (typeof s.petNick !== 'string') out.petNick = '';
       if (typeof s.petLove !== 'number') { out.petLove = 0; out.petTierSeen = 0; out.petCare = null; out.petToysSeen = []; }
@@ -134,3 +137,13 @@ export function load(): Save {
 }
 export function store(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ } }
 export function wipe() { try { localStorage.removeItem(KEY); } catch { /* storage unavailable */ } }
+
+// "Suits you" on an order length: learned from what you actually finish, once there are 3 finished orders
+// (the 1-minute practice and custom times don't count). The length you finish most often; a tie goes to the latest.
+export function suitsMins(s: Save): number | null {
+  const done = s.history.filter((h) => h.finished && (SLIP_MINS as readonly number[]).includes(h.mins));
+  if (done.length < 3) return null;
+  const n = new Map<number, number>(); done.forEach((h) => n.set(h.mins, (n.get(h.mins) ?? 0) + 1));
+  const top = Math.max(...n.values());
+  return [...done].reverse().find((h) => n.get(h.mins) === top)!.mins;
+}
