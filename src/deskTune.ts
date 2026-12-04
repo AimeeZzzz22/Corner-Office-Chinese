@@ -114,7 +114,15 @@ export const tuneKey = (item: string, slot: string | '*') => `${item}@${slot}`;
 /** the side group of a spot: 'desk-l2' -> 'desk-l', 'shelf-rt1' -> 'shelf-r', 'upper-r3' -> 'upper-r', 'wall-l1' -> 'wall-l' */
 export const groupOf = (slot: string) => slot.replace(/^([a-z]+)-([lr]).*$/, '$1-$2');
 /** the tune for an item in a spot: its every-spot tune, then this side's (e.g. every spot on the left desk), then this spot's own */
+// tuneOf runs for every thing on every frame and for every spot tried while dragging, so answers are kept until a
+// tune changes. A free spot keeps its own key only if it has its own tune; otherwise it shares its side's answer.
+const memo = new Map<string, Required<Tune>>();
 export function tuneOf(item: string, slot: string): Required<Tune> {
+  const key = slot.includes('@') && !(BAKED[tuneKey(item, slot)] || local[tuneKey(item, slot)]) ? `${item}@${groupOf(slot)}@free` : tuneKey(item, slot);
+  let r = memo.get(key); if (!r) { r = tuneOf0(item, slot); memo.set(key, r); }
+  return r;
+}
+function tuneOf0(item: string, slot: string): Required<Tune> {
   const get = (k: string) => ({ ...BAKED[tuneKey(item, k)], ...local[tuneKey(item, k)] });
   // a spot the player chose freely ('desk-l@452,500') has no tune of its own yet: it borrows one set for a fixed spot
   // on the same side (desk-l2 …) when that side has no whole-side tune
@@ -125,6 +133,7 @@ export function tuneOf(item: string, slot: string): Required<Tune> {
 export function setTune(item: string, slot: string | '*', t: Tune | null) {
   const key = tuneKey(item, slot);
   if (t) local = { ...local, [key]: { ...local[key], ...t } }; else { const { [key]: _, ...rest } = local; local = rest; }
+  memo.clear();
   try { localStorage.setItem(KEY, JSON.stringify(local)); } catch { /* storage full or blocked */ }
   subs.forEach((f) => f());
 }

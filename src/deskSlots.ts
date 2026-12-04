@@ -123,10 +123,14 @@ type Foot = ReturnType<typeof foot>;
 const clashes = (a: Foot, b: Foot) => { const dx = b.x - a.x, dy = b.y - a.y, along = Math.abs(dx), across = Math.abs(dy - a.slope * dx);
   return along < (a.w + b.w) / 2 * 0.72 && across < (a.depth + b.depth) / 2; };
 /** does a thing in this spot put its foot on another thing's foot (same surface)? */
-export function clash(itemId: string, sl: string, place: Record<string, string | null>) {
+export function clash(itemId: string, sl: string, place: Record<string, string | null>, others?: Others) {
   const me = foot(itemId, sl), s = surfAt(me.x, me.y);
-  return Object.entries(place).some(([id, o]) => { if (!o || id === itemId) return false; const f = foot(id, o); return (s ? surfAt(f.x, f.y) === s : o === sl) && (o === sl || clashes(me, f)); });
+  return (others ?? feetOf(itemId, place)).some(({ o, f, s: fs }) => (s ? fs === s : o === sl) && (o === sl || clashes(me, f)));
 }
+type Others = { o: string; f: Foot; s: number }[];
+/** everything else's foot, worked out once (dragging tries many spots against the same desk) */
+export const feetOf = (itemId: string, place: Record<string, string | null>): Others =>
+  Object.entries(place).filter(([id, o]) => o && id !== itemId).map(([id, o]) => { const f = foot(id, o!); return { o: o!, f, s: surfAt(f.x, f.y) }; });
 /** the whole foot is on one surface the thing may go on */
 function onSurface(itemId: string, f: Foot): number {
   const s = surfAt(f.x, f.y); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
@@ -137,15 +141,22 @@ function onSurface(itemId: string, f: Foot): number {
   return pts.every(([x, y]) => surfAt(x, y) === s) ? s : 0;
 }
 /** where a thing dragged so its foot is near (x, y) can go: the nearest free spot within reach, or null */
-export function findSpot(itemId: string, x: number, y: number, place: Record<string, string | null>): string | null {
+export function findSpot(itemId: string, x: number, y: number, place: Record<string, string | null>, prev?: string | null): string | null {
   if (!surf) return null;
+  const others = feetOf(itemId, place);
+  // steady while dragging: if the exact spot under the pointer won't do, stay where it last fitted as long as that's
+  // still close, instead of hopping between nearby spots every pixel (that hopping looked like flashing)
+  if (prev) { const f = foot(itemId, prev), s0 = surfAt(x, y);
+    const exact = s0 ? (() => { const tu = tuneOf(itemId, `${SURFACES[s0][0]}@0,0`), sl = `${SURFACES[s0][0]}@${Math.round(x - tu.dx)},${Math.round(y - tu.dy)}`; return onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place, others) ? sl : null; })() : null;
+    if (exact) return exact;
+    if (Math.hypot(f.x - x, f.y - y) < 36) return prev; }
   for (let r = 0; r <= 48; r += 4) {
     const n = r === 0 ? 1 : Math.max(8, Math.round(r / 2));
     for (let k = 0; k < n; k++) {
       const px = x + Math.cos((k / n) * Math.PI * 2) * r, py = y + Math.sin((k / n) * Math.PI * 2) * r, s = surfAt(px, py);
       if (!s) continue;
       const probe = `${SURFACES[s][0]}@0,0`, tu = tuneOf(itemId, probe), sl = `${SURFACES[s][0]}@${Math.round(px - tu.dx)},${Math.round(py - tu.dy)}`;
-      if (onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place)) return sl;
+      if (onSurface(itemId, foot(itemId, sl)) && !clash(itemId, sl, place, others)) return sl;
     }
   }
   return null;
