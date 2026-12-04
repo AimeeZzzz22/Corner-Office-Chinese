@@ -65,7 +65,7 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
   x.clearRect(0, 0, W, H);
   if (pics.back.complete) x.drawImage(pics.back, 0, 0);
-  if (opts.glow) x.drawImage(opts.glow, 0, 0);   // dragging: where it may stand
+  if (opts.glow) { x.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4) ** 2; x.drawImage(opts.glow, 0, 0); x.globalAlpha = 1; }   // dragging: a pulsing ring round every surface it may stand on
   const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
   if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
   for (const [id] of ents) if (!hasProfile(id)) readProfile(pics, id);   // each thing's outline, once its picture is in

@@ -189,12 +189,23 @@ export function freeSlot(itemId: string, place: Record<string, string | null>): 
   if (it.home && !used.has(it.home) && !clash(itemId, it.home, place)) return it.home;
   return SLOTS.find((s) => it.fits.includes(s.kind) && !used.has(s.id) && !clash(itemId, s.id, place))?.id ?? null;
 }
-/** a soft glow over every surface a thing may stand on, shown while it's being dragged */
+/** a soft ring of light around every surface a thing may stand on (its whole outline), shown while it's being dragged */
+const glowCache = new Map<string, HTMLCanvasElement>();
 export function surfGlow(itemId: string): HTMLCanvasElement | null {
   if (!surf) return null;
-  const kinds = item(itemId).fits, c = document.createElement('canvas'); c.width = SW; c.height = SH;
-  const x = c.getContext('2d')!, img = x.createImageData(SW, SH);
-  for (let i = 0; i < surf.length; i++) { const v = surf[i]; if (v && kinds.includes(SURFACES[v][1])) { img.data[i * 4] = 255; img.data[i * 4 + 1] = 226; img.data[i * 4 + 2] = 120; img.data[i * 4 + 3] = 120; } }
-  x.putImageData(img, 0, 0); return c;
+  const kinds = item(itemId).fits, key = kinds.slice().sort().join(',');
+  const hit = glowCache.get(key); if (hit) return hit;
+  const ok = new Uint8Array(SW * SH); for (let i = 0; i < ok.length; i++) { const v = surf[i]; ok[i] = v && kinds.includes(SURFACES[v][1]) ? 1 : 0; }
+  // the edge: allowed pixels with a neighbour that isn't, thickened to a 2px line
+  const line = document.createElement('canvas'); line.width = SW; line.height = SH;
+  const lx = line.getContext('2d')!, img = lx.createImageData(SW, SH);
+  for (let y = 1; y < SH - 1; y++) for (let x = 1; x < SW - 1; x++) {
+    const i = y * SW + x; if (!ok[i]) continue;
+    if (!ok[i - 1] || !ok[i + 1] || !ok[i - SW] || !ok[i + SW]) for (const j of [i, i - 1, i + 1, i - SW, i + SW, i - SW - 1]) { img.data[j * 4] = 255; img.data[j * 4 + 1] = 250; img.data[j * 4 + 2] = 225; img.data[j * 4 + 3] = 255; }
+  }
+  lx.putImageData(img, 0, 0);
+  const c = document.createElement('canvas'); c.width = SW; c.height = SH; const x = c.getContext('2d')!;
+  x.shadowColor = 'rgba(255, 190, 70, 1)'; x.shadowBlur = 16; x.drawImage(line, 0, 0); x.drawImage(line, 0, 0); x.shadowBlur = 6; x.drawImage(line, 0, 0);
+  glowCache.set(key, c); return c;
 }
 export const freeKinds = (itemId: string) => item(itemId).fits.some((k) => k === 'desk' || k === 'upper' || k === 'shelf');
