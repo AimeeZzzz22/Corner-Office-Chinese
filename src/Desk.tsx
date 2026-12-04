@@ -5,7 +5,7 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { SWAP_KINDS, setMonLift, ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, riserLift, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
+import { knownItem, SWAP_KINDS, setMonLift, ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, riserLift, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
@@ -304,7 +304,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave }: {
 
   const showFor = held?.dragging ? held : placing;
   const marks = showFor ? openSlots(showFor.id, showFor.from).filter((x) => !held?.dragging || SET_SPOT.includes(x.kind)) : [];
-  const stored = s.desk.filter((d) => !place[d]);
+  const stored = s.desk.filter((d) => !place[d] && knownItem(d));   // only things it can show: no empty cards
   const left = STARTER.filter((g) => !s.desk.includes(g.id));
   const all = left.length === 0;
   const pct = (x: number, y: number) => ({ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` });

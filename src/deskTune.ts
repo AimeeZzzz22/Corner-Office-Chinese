@@ -4,7 +4,7 @@
 export interface Tune { k?: number; flip?: boolean; dx?: number; dy?: number; flat?: boolean }   // flat: lying down on the surface
 export const BAKED: Record<string, Tune> = {   // set by the player in the tuner (2026-12-02/03, incl. whole-side tunes)
   // monitor risers, under the monitor (sized to sit under its foot)
-  'bb:riser:book_riser@riser': { k: 1.6 }, 'bb:riser:wood_riser@riser': { k: 1.5 }, 'bb:riser:fairy_riser@riser': { k: 0.9 },
+  'bb:riser:book_riser@riser': { k: 1.6 }, 'bb:riser:wood_riser@riser': { k: 1.5 }, 'bb:riser:fairy_riser@riser': { k: 1.5 },
   // the cloud keycap takes the mouse's place; the sticker sheet and the fan pin are stuck on the monitor's frame
   'bb:fav:sam@mouse': { k: 1 }, 'bb:fav:ada@*': { k: 0.6 }, 'bb:fav:kofi@*': { k: 0.6 },
   'bb:small:film_camera@shelf-rb1': { flip: true, dx: 2, dy: 14, k: 0.7 },

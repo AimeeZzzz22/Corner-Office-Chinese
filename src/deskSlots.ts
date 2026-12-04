@@ -90,6 +90,8 @@ export const toggleWear = (cur: string[], w: string) => cur.includes(w) ? cur.fi
 const NOT_DESK = new Set(['pet:pet_bed', 'pet:food_bowl', ...WEARABLE]);
 export const deskable = (id: string) => DESK_CATS.includes(id.split(':')[0]) && !NOT_DESK.has(id);
 export const bbId = (id: string) => `bb:${id}`;
+/** a thing the desk knows how to show (a starter gift, or a blind-pack/shop thing that can go on the desk) */
+export const knownItem = (id: string) => ITEMS.some((i) => i.id === id) || BLIND.has(id);
 const BLIND = new Map<string, DeskItem>();
 const MOUSE = ['fav:sam'];                     // the cloud keycap: it takes the mouse's place
 const ON_MONITOR = ['fav:ada', 'fav:kofi'];    // stickers and pins: stuck on the monitor's frame
@@ -237,7 +239,7 @@ export function surfGlow(itemId: string): HTMLCanvasElement | null {
   glowCache.set(key, c); return c;
 }
 /** how far a riser lifts the monitor: where on it the monitor's foot rests (from its top, as a share of its height) */
-const RISER_REST: Record<string, number> = { 'bb:riser:book_riser': 0.3, 'bb:riser:wood_riser': 0.25, 'bb:riser:fairy_riser': 0.35 };
+const RISER_REST: Record<string, number> = { 'bb:riser:book_riser': 0.3, 'bb:riser:wood_riser': 0.25, 'bb:riser:fairy_riser': 0.3 };
 export function riserLift(place: Record<string, string | null>): { id: string; lift: number } | null {
   const id = Object.keys(place).find((k) => place[k] === 'riser'); if (!id) return null;
   const tu = tuneOf(id, 'riser'), h = item(id).box[3] * tu.k, pad = PROFILE.get(id)?.pad ?? 0, vis = h * (1 - pad);
