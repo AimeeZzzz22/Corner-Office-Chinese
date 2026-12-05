@@ -4,40 +4,49 @@
 import { t, ZH } from './lang';
 import { useState } from 'react';
 import { petName, petCall, PetSprite } from './Onboarding';
-import { TIERS, tierOf, careToday, careUpdate, cleanName, PATS_A_DAY, CARE } from './pet';
+import { TIERS, tierOf, careToday, careUpdate, cleanName, cleanKind, PATS_A_DAY, CARE, wants, nextRound, Need } from './pet';
 import { PetCare } from './pet';
+import CareGame from './CareGame';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 // pet/ui.png: 0 water, 1 food, 2 scoop, 3 bedding, 4 pond, 5 pat, 6 lock, 7 paw
 const Icon = ({ i, size = 40 }: { i: number; size?: number }) => (
   <span className="pi" aria-hidden="true" style={{ width: size, height: size, backgroundImage: `url(${A}pet/ui.png)`, backgroundSize: `${size * 8}px ${size}px`, backgroundPosition: `${-i * size}px 0` }} />
 );
-const cleanIcon = (pet: string) => (/cat|fox|corgi/.test(pet) ? 2 : /hamster|bunny/.test(pet) ? 3 : 4);
+const cleanIcon = (pet: string) => ({ litter: 2, pad: 2, hay: 3, pond: 4 })[cleanKind(pet)];
 // a soft backdrop that suits the animal
 const backdrop = (pet: string) => (/frog|duck/.test(pet) ? '#dcefe4' : /bunny|hamster/.test(pet) ? '#f8e6ee' : /fox|corgi/.test(pet) ? '#fbe8d4' : '#efe6f7');
 
-interface S { pet: string; petNick: string; petLove: number; petTierSeen: number; petCare: PetCare | null; pack: Record<string, number>; petToysSeen: string[] }
-export default function PetCard({ s, up, close, heart, tap }: { s: S; up: (p: Partial<S>) => void; close: () => void; heart: () => void; tap: () => void }) {
+interface S { pet: string; petWear: string[]; petNick: string; petLove: number; petTierSeen: number; petCare: PetCare | null; pack: Record<string, number>; petToysSeen: string[] }
+export default function PetCard({ s, up, close, heart, tap, start }: { s: S; up: (p: Partial<S>) => void; close: () => void; heart: () => void; tap: () => void; start?: Need | null }) {
   const [naming, setNaming] = useState(false);
+  const [game, setGame] = useState<Need | null>(start && wants(s.petCare, start) ? start : null);   // a care scene playing
+  const [pat, setPat] = useState<{ n: number; roll: boolean } | null>(null);
   const tier = tierOf(s.petLove), next = TIERS[tier + 1], c = careToday(s.petCare);
   const [look, setLook] = useState<number | null>(null);   // a stop on the road the player tapped to read about
   const from = TIERS[tier].at, pct = next ? Math.min(100, ((s.petLove - from) / (next.at - from)) * 100) : 100;
   const fresh = tier > s.petTierSeen;   // a tier reached since you last looked
-  const doIt = (kind: 'water' | 'food' | 'clean' | 'pat') => { const u = careUpdate(s, kind); if (!u) return; tap(); up(u); heart(); };
+  const doIt = (kind: Need) => { const u = careUpdate(s, kind); if (!u) return; up(u); heart(); };
+  const doPat = () => {   // free, any time; the first few a day add affection. From "Getting to know you" it sometimes rolls over.
+    const u = careUpdate(s, 'pat'); if (!u) return; tap(); up(u); heart();
+    setPat({ n: (pat?.n ?? 0) + 1, roll: tier >= 1 && Math.random() < 0.35 });
+  };
   const shut = () => { if (fresh) up({ petTierSeen: tier }); close(); };
+  const later = (k: Need) => (k === 'clean' ? t('Again tomorrow', '明天再来') : nextRound(k) === 'pm' ? t('Again after work', '下班后再喂') : t('Again tomorrow morning', '明早再喂'));
   const acts = [
-    { k: 'water' as const, icon: 0, label: t('Water', '喂水'), done: c.water },
-    { k: 'food' as const, icon: 1, label: t('Food', '喂粮'), done: c.food },
-    { k: 'clean' as const, icon: cleanIcon(s.pet), label: cleanName(s.pet), done: c.clean },
+    { k: 'water' as const, icon: 0, label: t('Water', '喂水'), want: wants(c, 'water') },
+    { k: 'food' as const, icon: 1, label: t('Food', '喂粮'), want: wants(c, 'food') },
+    { k: 'clean' as const, icon: cleanIcon(s.pet), label: cleanName(s.pet), want: wants(c, 'clean') },
   ];
-  const patLocked = tier < 1, patDone = c.pats >= PATS_A_DAY;
+  const patGain = c.pats < PATS_A_DAY;
+  if (game) return <CareGame pet={s.pet} wear={s.petWear} kind={game} tap={tap} cancel={() => setGame(null)} done={() => { doIt(game); setGame(null); }} />;
   const shown = look ?? (next ? tier + 1 : tier);
   return (
     <div className="pet-card card" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       <button className="pc-close" aria-label={t('Close', '关闭')} onClick={shut}>✕</button>
       <div className="pc-left" style={{ background: backdrop(s.pet) }}>
         <span className="pc-tier-badge">{TIERS[tier].name}</span>
-        <div className="pc-stage"><PetSprite pet={s.pet} scale={5} /><i className="pc-cushion" /></div>
+        <button className={`pc-stage${pat ? (pat.roll ? ' roll' : ' patted') : ''}`} key={pat?.n ?? 0} onClick={doPat} aria-label={t('Pat', '摸摸')}><PetSprite pet={s.pet} scale={5} /><i className="pc-cushion" />{pat && <span className="pc-pat-hearts"><i>❤️</i><i>❤️</i><i>❤️</i></span>}</button>
         <div className="pc-love"><img src={`${A}heart.png`} alt="" /><b>{s.petLove}</b><span>{t('affection', '好感')}</span></div>
       </div>
       <div className="pc-right">
@@ -63,17 +72,16 @@ export default function PetCard({ s, up, close, heart, tap }: { s: S; up: (p: Pa
             : <>{ZH ? `「${TIERS[shown].name}」` : `"${TIERS[shown].name}"`}{t(' · reached', ' · 已达成')}{TIERS[shown].unlock ? <><br /><small>{TIERS[shown].unlock}</small></> : <><br /><small>{t('Where it all starts', '一切的开始')}</small></>}</>}
         </div>
 
-        <div className="pc-sub">{t("Today's care", '今天的照顾')}</div>
+        <div className="pc-sub">{t('Care', '照顾')}</div>
         <div className="pc-acts">
-          {acts.map((a) => <button key={a.k} className={`pc-act${a.done ? ' done' : ''}`} disabled={a.done} onClick={() => doIt(a.k)}>
-            <Icon i={a.icon} /><span className="lb">{a.label}</span><small>{a.done ? t('Done today', '今天做过啦') : `+${CARE[a.k]}`}</small>
-            {a.done && <span className="pc-stamp"><Icon i={7} size={28} /></span>}</button>)}
-          <button className={`pc-act${patLocked ? ' locked' : patDone ? ' done' : ''}`} disabled={patLocked || patDone} onClick={() => doIt('pat')}>
-            <Icon i={patLocked ? 6 : 5} /><span className="lb">{t('Pat', '摸摸')}</span>
-            <small>{patLocked ? t('Not yet', '还没解锁') : `${c.pats}/${PATS_A_DAY}`}</small>
-            {patDone && !patLocked && <span className="pc-stamp"><Icon i={7} size={28} /></span>}</button>
+          {acts.map((a) => <button key={a.k} className={`pc-act${a.want ? ' want' : ' done'}`} disabled={!a.want} onClick={() => { tap(); setGame(a.k); }}>
+            <Icon i={a.icon} /><span className="lb">{a.label}</span><small>{a.want ? `+${CARE[a.k]}` : later(a.k)}</small>
+            {!a.want && <span className="pc-stamp"><Icon i={7} size={28} /></span>}</button>)}
+          <button className="pc-act" onClick={doPat}>
+            <Icon i={5} /><span className="lb">{t('Pat', '摸摸')}</span>
+            <small>{patGain ? `+${CARE.pat} · ${c.pats}/${PATS_A_DAY}` : t('Any time', '随时都能摸')}</small></button>
         </div>
-        <small className="pc-foot">{t('Put a toy beside your pet at the desk: the first time for each toy makes it extra happy.', '在工位把玩具放到宠物旁边：每件玩具第一次放，它都会特别开心。')}</small>
+        <small className="pc-foot">{t('It asks for water and food twice a day and for cleaning once; a little bubble shows over it. Tap the pet to pat it. Toys beside it at the desk make it extra happy the first time.', '它每天要两次水和粮、一次清理，需要时头上会冒小气泡。点它就能摸摸。在工位把玩具放到它旁边，每件第一次放它都会特别开心。')}</small>
       </div>
     </div>
   );

@@ -104,6 +104,7 @@ export interface Company {
   surprise: GameSpot;   // the welcome gift in a common area, waiting after onboarding
   giftInMap?: { x0: number; x1: number; y0: number; y1: number; src: number };
   petBed?: [number, number];
+  petSpots?: { bed: [number, number]; bowls: [number, number]; clean: [number, number] };   // map px (top-left) of the pet's bed, bowls and litter box / pond at home
   lamps?: { x: number; y: number; to: number; r: number }[];   // at home: lamp shades (map px), the floor they light (y) and the pool's radius   // at home: where the pet sleeps (map px)
   acts?: HomeSpot[];    // at home: the things you can do (each a spot with a bubble)   // the welcome gift is part of the map picture (map px): once opened, the table is painted over it, copying the table rows from `src`
 }
@@ -128,7 +129,8 @@ export const WORKOUT_POSE: Seat = { x: 248, y: 146, dir: 3, mode: 'workout' }; e
 const NOWHERE: GameSpot = { name: '', at: [-999, -999], stand: [-1, -1] };
 export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), role: '', people: [], host: 'mei', start: [13, 17], games: [],
   pc: { at: [-999, -999], stand: [-1, -1], desk: [0, 0, 0, 0] }, places: {}, food: NOWHERE, fridge: NOWHERE, surprise: NOWHERE,
-  petBed: [376, 126],
+  petBed: [204, 196],
+  petSpots: { bed: [196, 191], bowls: [361, 278], clean: [176, 275] },   // by the foot of your bed; the kitchen corner; the bathroom corner
   lamps: [{ x: 376, y: 184, to: 205, r: 16 }, { x: 296, y: 191, to: 206, r: 12 }, { x: 134, y: 136, to: 150, r: 13 }, { x: 155, y: 93, to: 99, r: 9 }],   // floor lamp, sofa side table, nightstand, desk
   acts: [
     { id: 'desk', key: 'study', name: t('My desk', '我的书桌'), at: [148, 96], stand: [9, 7], seat: { x: 152, y: 112, dir: 1, cover: [145, 108, 14, 13] } },   // the white corner desk (the chair sits in its L)

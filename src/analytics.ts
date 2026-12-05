@@ -17,6 +17,7 @@ export const privateWords = (words: string[]) => { hide = [...new Set(words.map(
 const scrub = (text: string) => { let out = text; for (const w of hide) if (out.includes(w)) out = out.split(w).join('•'.repeat(Math.min(6, w.length))); return out; };
 
 export function startAnalytics(consent: boolean | null, props: Record<string, string | number>) {
+  if (!ready && !consent) return;   // without a yes, PostHog isn't even loaded: no request leaves the browser
   if (!ready) {
     try {
       posthog.init(KEY, {

@@ -11,7 +11,8 @@ import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, set
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
 import type { Profile, Scene } from './deskSlots';
-import { careUpdate, tierOf, TOYS } from './pet';
+import { careUpdate, tierOf, TOYS, wanted, cleanKind, Need } from './pet';
+import { drawCare } from './careArt';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 const tap = () => play('ui_tap', 0.4);
@@ -55,6 +56,10 @@ const BEAM_LAMPS = new Set(['lamp', 'home_lamp']);   // lamps that shine down (a
 const profCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
 // spots that are set places (not free on a surface): you drop a thing onto one of them
 const SET_SPOT: string[] = ['wall', 'pet', 'riser', 'mouse', 'monitor'];
+/** the pet's things beside the office desk: which is empty or needs cleaning */
+export type PetCorner = { clean: 'litter' | 'pad' | 'hay' | 'pond'; water: boolean; food: boolean; dirty: boolean };
+const CORNER = [880, 556];
+export const cornerOf = (pet: string, c: Parameters<typeof wanted>[0]): PetCorner => { const n = wanted(c); return { clean: cleanKind(pet), water: n.includes('water'), food: n.includes('food'), dirty: n.includes('clean') }; };   // canvas px of the corner layer's top-left (the layer is 70x40 art px at 4x)
 function readProfile(pics: Pics, id: string) {
   const it = item(id); let im: HTMLImageElement | undefined, r: number[];
   if (it.src) { im = pics.atlas; r = it.src; } else { im = pics.items[id]; r = it.box; }
@@ -82,7 +87,7 @@ function readProfile(pics: Pics, id: string) {
   }
   if (pts.length) setProfile(id, { pts, pad: 1 - low / h, glow });
 }
-function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { scene?: Scene; pcGlow?: boolean; lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string; bad?: boolean } | null; glow?: HTMLCanvasElement | null } = {}) {
+function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { scene?: Scene; pcGlow?: boolean; lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string; bad?: boolean } | null; glow?: HTMLCanvasElement | null; care?: PetCorner | null } = {}) {
   // start every frame from a clean slate: a mirror or flat-lay left switched on (say a frame cut short while pictures
   // load) would otherwise build up and slide the whole desk off to one side
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
@@ -93,6 +98,9 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   if (home) { if (pics.hback.complete) x.drawImage(pics.hback, 0, 0); }
   else if (rz ? pics.backNoMon.complete : pics.back.complete) x.drawImage(rz ? pics.backNoMon : pics.back, 0, 0);
   setMonLift(rz && opts.lifted !== rz.id ? rz.lift : 0);   // what's stuck on the monitor goes up with it
+  // the pet's corner on the floor to the right of the desk: its bowls and its litter box (pee pad, hay, pond)
+  if (!home && opts.care) { const c = opts.care, ox = CORNER[0] / 4, oy = CORNER[1] / 4;
+    drawCare(x, `iso_${c.clean}${c.dirty ? 0 : 1}`, ox, oy, 4); drawCare(x, `iso_bowl_w${c.water ? 0 : 1}`, ox, oy, 4); drawCare(x, `iso_bowl_f${c.food ? 0 : 1}`, ox, oy, 4); }
   if (opts.glow) { x.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4) ** 2; x.drawImage(opts.glow, 0, 0); x.globalAlpha = 1; }   // dragging: a pulsing ring round every surface it may stand on
   const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
   if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
@@ -199,12 +207,12 @@ function ItemPic({ id, k, style }: { id: string; k: number; style?: React.CSSPro
 }
 
 // the close view during a work order: the same desk, as the player has set it up
-export function WorkScene({ sheet, pet, place, treats = [] }: { sheet: HTMLCanvasElement | null; pet: string; place: Place; treats?: string[] }) {
+export function WorkScene({ sheet, pet, place, treats = [], care = null }: { sheet: HTMLCanvasElement | null; pet: string; place: Place; treats?: string[]; care?: PetCorner | null }) {
   const ref = useRef<HTMLCanvasElement>(null); const pics = usePics(pet);
-  const placeRef = useRef({ place, treats }); placeRef.current = { place, treats };
+  const placeRef = useRef({ place, treats, care }); placeRef.current = { place, treats, care };
   useEffect(() => {
     const cv = ref.current!, x = cv.getContext('2d')!; x.imageSmoothingEnabled = false; let raf = 0; const t0 = performance.now();
-    const draw = (now: number) => { drawDesk(x, pics, placeRef.current.place, sheet, (now - t0) / 1000, { walk: true, treats: placeRef.current.treats }); raf = requestAnimationFrame(draw); };
+    const draw = (now: number) => { drawDesk(x, pics, placeRef.current.place, sheet, (now - t0) / 1000, { walk: true, treats: placeRef.current.treats, care: placeRef.current.care }); raf = requestAnimationFrame(draw); };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, [sheet]);
   return <canvas ref={ref} className="work-scene" width={W} height={H} />;
@@ -231,7 +239,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
   const [menuFor, setMenuFor] = useState<string | null>(null);   // the little menu over a clicked item
   const [drawer, setDrawer] = useState(false);
   const [tuning, setTuning] = useState<{ id: string; sl: string } | null>(null);
-  const [petOpen, setPetOpen] = useState(false); const [hearts, setHearts] = useState(0);   // the pet's card; hearts popping over it   // the size/facing adjuster is open for this thing in this spot
+  const [petOpen, setPetOpen] = useState<false | true | Need>(false); const [hearts, setHearts] = useState(0);   // the pet's card; hearts popping over it   // the size/facing adjuster is open for this thing in this spot
   const [, retune] = useState(0); useEffect(() => onTune(() => retune((n) => n + 1)), []);
   // first day, once every gift is open: a short hands-on tutorial. 0 click an item, 1 move it or bag it, 2 drag one,
   // 3 the backpack, 4 done
@@ -256,10 +264,11 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
   const live = mode !== 'still';
   useEffect(() => { loadSurfaces(A + (home ? 'ob/home/surfaces.png' : 'ob/starter/surfaces.png'), where); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const glow = useMemo(() => (held?.dragging && freeKinds(held.id) ? surfGlow(held.id) : null), [held?.id, held?.dragging]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useRef({ place, held, sheet, glow, mode, typing, treats: home ? [] : treatsToday(s.treats).have }); st.current = { place, held, sheet, glow, mode, typing, treats: home ? [] : treatsToday(s.treats).have };
+  const need = wanted(s.petCare), care = cornerOf(s.pet, s.petCare);
+  const st = useRef({ place, held, sheet, glow, mode, typing, treats: home ? [] : treatsToday(s.treats).have, care }); st.current = { place, held, sheet, glow, mode, typing, treats: home ? [] : treatsToday(s.treats).have, care };
   useEffect(() => {
     const cv = ref.current!, x = cv.getContext('2d')!; x.imageSmoothingEnabled = false; let raf = 0; const t0 = performance.now();
-    const draw = (now: number) => { const { place, held, sheet, treats, glow, mode, typing } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { scene: where, pcGlow: home && mode === 'desk', walk: typing, lifted: held?.dragging ? held.id : null, treats, glow, preview: held?.dragging && held.show ? { id: held.id, sl: held.show, bad: !held.cand } : null }); raf = requestAnimationFrame(draw); };
+    const draw = (now: number) => { const { place, held, sheet, treats, glow, mode, typing, care } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { care, scene: where, pcGlow: home && mode === 'desk', walk: typing, lifted: held?.dragging ? held.id : null, treats, glow, preview: held?.dragging && held.show ? { id: held.id, sl: held.show, bad: !held.cand } : null }); raf = requestAnimationFrame(draw); };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, []);
 
@@ -343,6 +352,10 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
         {mode === 'desk' && <button className="pet-hot" style={{ ...(home ? pct(972, 560) : pct(496, 750)), width: `${(70 / W) * 100}%`, height: `${(86 / H) * 100}%` }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); setPetOpen(true); }} aria-label={t('Your pet', '你的宠物')} />}
         {hearts > 0 && <span key={hearts} className="pet-hearts" style={home ? pct(972, 474) : pct(496, 662)}><i>❤️</i><i>❤️</i><i>❤️</i></span>}
+        {/* it needs something: a little bubble over it; tap it to go and do that */}
+        {mode === 'desk' && need.length > 0 && !petOpen && <button className="pet-bubble" style={home ? pct(972, 470) : pct(496, 662)} onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => { tap(); setPetOpen(need[0]); }} aria-label={need[0] === 'water' ? t('It is thirsty', '它口渴了') : need[0] === 'food' ? t('It is hungry', '它饿了') : t('Time to clean up', '该清理了')}>
+          <img src={`${A}pet/bub_${need[0] === 'clean' ? cleanKind(s.pet) : need[0]}.png`} alt="" /></button>}
         {/* your computer: click it to use it */}
         {mode === 'desk' && home && <button className="pc-hot quiet" style={{ ...pct(572, 256), width: `${(140 / W) * 100}%`, height: `${(100 / H) * 100}%` }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Computer', '电脑')}</span></button>}
@@ -369,7 +382,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
       {petOpen && mode === 'desk' && <div className="pet-shade" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPetOpen(false)}>
-        <PetCard s={s} up={up} tap={tap} close={() => setPetOpen(false)} heart={() => { play('heart_pop', 0.4); setHearts((n) => n + 1); }} /></div>}
+        <PetCard s={s} up={up} tap={tap} start={typeof petOpen === 'string' ? petOpen : null} close={() => setPetOpen(false)} heart={() => { play('heart_pop', 0.4); setHearts((n) => n + 1); }} /></div>}
       {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} pool={s.desk} close={() => setTuning(null)}
         put={(id, sl) => { const pl = { ...place }; for (const [k, v] of Object.entries(pl)) if (v === sl) pl[k] = null; pl[id] = sl; up({ [key]: pl }); setTuning({ id, sl }); }}
         refit={() => { const pl = { ...place }; if (pl[tuning.id] && !fits(tuning.id, pl[tuning.id]!)) { pl[tuning.id] = null; pl[tuning.id] = freeSlot(tuning.id, pl); up({ [key]: pl }); } }} />}

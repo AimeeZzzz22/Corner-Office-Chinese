@@ -1966,6 +1966,9 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 /* ---------- your pet: tap target, hearts, and its card (affection + today's care) ---------- */
 .pet-hot { position: absolute; transform: translate(-50%, -100%); background: none; border: 0; border-radius: 40%; cursor: pointer; padding: 0; }
 .pet-hot:hover { background: radial-gradient(closest-side, rgba(255, 220, 150, .35), transparent); }
+.pet-bubble { position: absolute; transform: translate(-50%, -100%); width: 6.5%; padding: 0; border: 0; background: none; cursor: pointer; animation: pet-bob 1.6s ease-in-out infinite; z-index: 3; }
+.pet-bubble img { display: block; width: 100%; image-rendering: pixelated; }
+@keyframes pet-bob { 0%, 100% { margin-top: 0; } 50% { margin-top: -6px; } }
 .pet-hearts { position: absolute; transform: translate(-50%, -100%); pointer-events: none; display: flex; gap: 2px; font-size: 20px; }
 .pet-hearts i { font-style: normal; animation: petHeart 1.6s ease-out forwards; opacity: 0; }
 .pet-hearts i:nth-child(2) { animation-delay: .18s; } .pet-hearts i:nth-child(3) { animation-delay: .36s; }
@@ -2286,4 +2289,20 @@ button.mg2-pill { cursor: pointer; } button.mg2-pill:disabled { cursor: default;
 .pet-card .pc-act.locked { background: #f5f3f2; border-color: #c8bfb9; box-shadow: 0 3px 0 #c8bfb9; color: #a59c97; cursor: default; } .pet-card .pc-act.locked small { color: #a59c97; }
 .pet-card .pc-stamp { position: absolute; top: -8px; right: -6px; transform: rotate(14deg); }
 .pet-card .pc-foot { color: #8a7f76; font-size: 12px; line-height: 1.45; }
+.pet-card .pc-stage { border: 0; background: none; padding: 0; cursor: pointer; width: 100%; font: inherit; color: inherit; }
+.pet-card .pc-stage.patted canvas, .pet-card .pc-stage.patted img { animation: pc-squish .5s ease; }
+.pet-card .pc-stage.roll canvas, .pet-card .pc-stage.roll img { animation: pc-roll .9s ease; }
+@keyframes pc-squish { 0%, 100% { transform: scale(1, 1); } 35% { transform: scale(1.08, .9); } 70% { transform: scale(.97, 1.04); } }
+@keyframes pc-roll { 0% { transform: rotate(0); } 50% { transform: rotate(180deg) translateY(-6px); } 100% { transform: rotate(360deg); } }
+.pet-card .pc-pat-hearts { position: absolute; left: 50%; top: 0; z-index: 2; pointer-events: none; }
+.pet-card .pc-pat-hearts i { position: absolute; font-style: normal; font-size: 16px; animation: pc-heart 1.1s ease-out forwards; opacity: 0; }
+.pet-card .pc-pat-hearts i:nth-child(1) { left: -26px; animation-delay: .05s; } .pet-card .pc-pat-hearts i:nth-child(2) { left: -8px; animation-delay: .2s; } .pet-card .pc-pat-hearts i:nth-child(3) { left: 10px; animation-delay: .35s; }
+@keyframes pc-heart { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px) scale(1); } }
+.pet-card .pc-act.want { background: #fff4e0; border-color: #d98a2b; box-shadow: 0 3px 0 #a8661c; animation: pc-want 1.6s ease-in-out infinite; }
+@keyframes pc-want { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.care-game { position: relative; width: min(440px, 94vw); padding: 14px 16px 12px; border: 3px solid #3b2f2a; border-radius: 18px; box-shadow: 0 6px 0 rgba(59, 47, 42, .35); display: grid; gap: 8px; text-align: center; }
+.care-game .pc-close { position: absolute; top: 10px; right: 12px; width: 30px; height: 30px; border-radius: 10px; border: 2px solid #3b2f2a; background: #fffaf0; font-size: 14px; cursor: pointer; box-shadow: 0 2px 0 #3b2f2a; }
+.care-game .cg-title { font-weight: 700; font-size: 17px; padding: 0 36px; overflow-wrap: anywhere; }
+.care-game .cg-canvas { width: 100%; aspect-ratio: 3 / 2; image-rendering: pixelated; border: 3px solid #3b2f2a; border-radius: 10px; touch-action: none; cursor: pointer; background: #f6ecda; }
+.care-game .cg-line { margin: 0; min-height: 2.6em; font-size: 14px; line-height: 1.35; color: #5d524c; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .pet-card { grid-template-columns: 1fr; } .pet-card .pc-left { border-right: 0; border-bottom: 3px solid #3b2f2a; } .pet-card .pc-acts { grid-template-columns: repeat(2, 1fr); } }

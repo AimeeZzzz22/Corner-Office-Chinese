@@ -2,6 +2,8 @@ import { petSprite } from './deskSlots';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from './lang';
 import { COWORKERS, Company, CoworkerId, HomeAct, Seat, BATH_TILES } from './data';
+import type { PetCorner } from './Desk';
+import { drawCare, careArt } from './careArt';
 import { drawTvLoop } from './tvLoop';
 import { officeClock } from './clock';
 import { gEmit } from './Guide';
@@ -114,10 +116,10 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; game?: boolean; workoutDays?: number[]; monthDays?: number; firstDow?: number; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null; think?: string[] | null };   // a treat waiting in the fridge; the welcome gift still waiting
+  extras?: { fridge: boolean; surprise: boolean; game?: boolean; workoutDays?: number[]; monthDays?: number; firstDow?: number; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; petCorner?: PetCorner | null; lamps?: boolean[]; clothes?: HTMLCanvasElement | null; think?: string[] | null };   // a treat waiting in the fridge; the welcome gift still waiting
   onSpot?: (kind: 'food' | 'fridge' | 'surprise' | 'game') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
-  actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
+  actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: (bubble?: boolean) => void;
   editing: boolean; labels: string[] | null; onLabels: (rows: string[], defaults: string[]) => void; co: Company;
   playerSheet: HTMLCanvasElement | null;
   tour: { zone: [number, number, number, number]; stop: number } | null;   // welcome tour: host and player walk to this zone; camera zooms in
@@ -165,7 +167,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
   const bossRef = useRef<CoworkerId | null>(null), onBossRef = useRef(onBoss); onBossRef.current = onBoss;
   const viaRef = useRef<string | null>(null), withRef = useRef<{ id: CoworkerId; target: Tile; t: number } | null>(null);
   const extrasRef = useRef(extras); extrasRef.current = extras;
-  const petRef = useRef<{ x: number; y: number; love: number; mode: string; timer: number } | null>(null);
+  const petRef = useRef<{ x: number; y: number; love: number; mode: string; timer: number; bub: null | number[] } | null>(null);
   // every place with a bubble: mini-games, the treat counter, the fridge, and the welcome gift while it's waiting
   type Spot = { name: string; at: [number, number]; stand: [number, number]; kind: 'game' | 'food' | 'fridge' | 'surprise' | 'act'; key?: HomeAct; id?: string; seat?: Seat };
   const allSpots = (): Spot[] => co.acts ? co.acts.map((a) => ({ ...a, kind: 'act' as const })) : [...co.games.map((g) => ({ ...g, kind: 'game' as const })), { ...co.food, kind: 'food' },
@@ -228,7 +230,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
     const petOpen = routes(g, co.start), petBed = co.petBed ?? null;
     const petTiles: Tile[] = []; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.walk[y][x] === '1' && petOpen.pathTo([x, y])) petTiles.push([x, y]);
     const pt0: Tile = petBed ? petOpen.nearest(petBed[0], petBed[1] + 12) : co.start;
-    const pet = petImg && petBed ? { x: petBed[0], y: petBed[1], cur: pt0, path: [] as Tile[], mode: 'bed' as 'bed' | 'walk' | 'sit' | 'play' | 'nap', next: 'bed' as 'bed' | 'sit' | 'play' | 'nap', heart: 0, timer: 6 + Math.random() * 6, flip: false, glide: 0, love: 0, anim: null as null | { kind: 'stretch' | 'yawn'; t: number; then?: 'yawn' }, wasAsleep: true } : null;
+    const pet = petImg && petBed ? { x: petBed[0], y: petBed[1], cur: pt0, path: [] as Tile[], mode: 'bed' as 'bed' | 'walk' | 'sit' | 'play' | 'nap', next: 'bed' as 'bed' | 'sit' | 'play' | 'nap', heart: 0, timer: 6 + Math.random() * 6, flip: false, glide: 0, love: 0, anim: null as null | { kind: 'stretch' | 'yawn'; t: number; then?: 'yawn' }, wasAsleep: true, bub: null as null | number[] } : null;
     petRef.current = pet;
     // coworkers start at their desks; "home" is the free tile right beside the chair, left or right of it on the same row,
     // where they stand up and sit down (never across the desk). Of the two, the one nearer the way out.
@@ -524,6 +526,14 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       else if (giftGone && extrasRef.current?.surprise) { bg = bgImg; over = overImg; overM = null; giftGone = false; }   // a new gift (replayed onboarding)
       ctx.globalAlpha = 1; ctx.drawImage(bg, 0, 0);
       const wk = co.acts?.find((a) => a.key === 'workout');
+      // the pet's things at home, on the floor: bowls (full or empty), its bed (hay for bunnies and hamsters, old or fresh),
+      // the litter box, pee pad or pond in the bathroom (clean or not)
+      const pc = extrasRef.current?.petCorner, ps = co.petSpots;
+      if (pc && ps && extrasRef.current?.pet) {
+        drawCare(ctx, `td_bowl_w${pc.water ? 0 : 1}`, ps.bowls[0], ps.bowls[1], S); drawCare(ctx, `td_bowl_f${pc.food ? 0 : 1}`, ps.bowls[0] + 11, ps.bowls[1], S);
+        drawCare(ctx, pc.clean === 'hay' ? `td_hay${pc.dirty ? 0 : 1}` : 'td_bed', ps.bed[0], ps.bed[1], S);
+        if (pc.clean !== 'hay') drawCare(ctx, `td_${pc.clean}${pc.dirty ? 0 : 1}`, ps.clean[0], ps.clean[1], S);
+      }
       if (g.props?.tv) { const [tx0, ty0, tw0, th0] = g.props.tv as unknown as number[]; drawTvLoop(ctx, tx0 * S, ty0 * S, tw0 * S, th0 * S, t); ctx.imageSmoothingEnabled = false; }
       // the yoga mat: walk up beside it and it unrolls itself (rolls back up when you leave); out flat while you work out
       if (matImg?.complete && wk && g.props?.mat) {
@@ -744,7 +754,8 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         if (pet.anim && pet.anim.t < 0) { /* waiting a moment before a yawn */ }
         if (pet.mode === 'sit' && !pet.path.length && !pet.anim) pet.flip = p.x < pet.x;
         pet.love = Math.max(0, pet.love - dt);
-        const onBed = pet.mode === 'bed', asleep = (onBed && (sleepy || Math.floor(t / 20) % 3 !== 2)) || (pet.mode === 'nap' && !pet.path.length);
+        const pcx = ex?.petCorner, needy = !!pcx && (pcx.water || pcx.food || pcx.dirty);   // wanting something keeps it awake (by day)
+        const onBed = pet.mode === 'bed', asleep = (onBed && (sleepy || (!needy && Math.floor(t / 20) % 3 !== 2))) || (pet.mode === 'nap' && !pet.path.length);
         if (pet.wasAsleep && !asleep && !pet.anim) pet.anim = { kind: 'stretch', t: 0, then: 'yawn' };   // waking up
         pet.wasAsleep = asleep;
         order.push({ y: onBed ? petBed[1] + 4 : pet.y + 2, draw: () => {
@@ -763,6 +774,11 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           if (asleep) { ctx.fillStyle = ex?.dark ? '#dfe6ff' : '#5a4a7a'; ctx.font = '700 18px "Pixelify Sans", monospace'; for (let i = 0; i < 2; i++) { const k = (t * 0.4 + i / 2) % 1; ctx.globalAlpha = Math.sin(k * Math.PI); ctx.fillText('z', px + 10 + k * 10, py + 30 - k * 18); } ctx.globalAlpha = 1; }
           if (play) { ctx.font = '20px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#5a4a7a'; ctx.fillText('♪', px + 20, py - 2 - Math.sin(t * 3) * 4); }
           if (pet.love > 0) { ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) { const k = (1.6 - pet.love + i * 0.25) % 1.6 / 1.6; ctx.globalAlpha = 1 - k; ctx.fillText('❤️', px + (i - 1) * 16, py - 4 - k * 36); } ctx.globalAlpha = 1; }
+          // it needs something (and is awake): a little bubble over it; tapping the bubble goes straight to it
+          const pc = ex?.petCorner, need = pc ? (pc.water ? 'water' : pc.food ? 'food' : pc.dirty ? pc.clean : null) : null;
+          pet.bub = null;
+          if (need && !asleep && pet.love <= 0 && careArt()) { const bob = Math.round(Math.sin(t * 3) * 2), bx = Math.round(px / 2 - 14), by = Math.round(py / 2 - 27 + bob);
+            ctx.save(); ctx.scale(2, 2); drawCare(ctx, `bub_${need}`, bx, by, 1); ctx.restore(); pet.bub = [bx * 2 / S, by * 2 / S, (bx + 29) * 2 / S, (by + 28) * 2 / S]; }
         } });
       }
       order.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
@@ -883,7 +899,8 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       onLabels(rows.map((row, yy) => (yy === y ? row.slice(0, x) + next + row.slice(x + 1) : row)), map.labels); return;
     }
     if (frozenRef.current || !npcs.current) return;
-    const pt = petRef.current; if (pt && Math.abs(mx - pt.x) < 10 && my > pt.y - 14 && my < pt.y + 6) { pt.love = 1.6; if (pt.mode !== 'walk') pt.timer = Math.max(pt.timer, 4); onPetRef.current?.(); return; }
+    const pt = petRef.current; if (pt?.bub && mx >= pt.bub[0] && mx <= pt.bub[2] && my >= pt.bub[1] && my <= pt.bub[3]) { onPetRef.current?.(true); return; }
+    if (pt && Math.abs(mx - pt.x) < 10 && my > pt.y - 14 && my < pt.y + 6) { pt.love = 1.6; if (pt.mode !== 'walk') pt.timer = Math.max(pt.timer, 4); onPetRef.current?.(); return; }
     const p = me.current, list = npcs.current;
     onCoworker(null);
     const takenNow = () => { const t = new Set<number>(); for (const n of list) { if (n.state !== 'sit') holds(n, grid, t); else seatTiles(n.id, grid, t); } return t; };
