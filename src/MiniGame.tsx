@@ -221,7 +221,7 @@ export default function MiniGame({ s, up, close, first, onPlay, start = 'offer' 
           <div className="mg2-host"><Head id={host.id} size={56} /><div><b>{host.name}</b><span>{look.offer}</span></div></div>
           <div className="mg2-big pix">{look.title}</div>
           <div className="mg2-meta">{t('About 3 minutes · earns 5 to 20 coins · totally optional', '大约 3 分钟 · 可得 5 到 20 金币 · 完全自愿')}</div>
-          <div className="mg2-note">{ZH ? `${name}的下一张工单会等着。` : `${name}'s next work order will wait.`}</div>
+          <div className="mg2-note">{t('Your next work order will wait for you.', '你的下一张工作单会等着你。')}</div>
           <div className="mg2-btns"><button className="mg2-btn" onClick={() => { tap(); up({ games: { ...s.games, ...seen() } }); close(); }}>{t('Not now', '现在不了')}</button>
             <button className="mg2-btn primary" onClick={() => { tap(); if (first && onPlay) onPlay(); else setStage('howto'); }}>{t('Play', '开始玩')}</button></div>
         </div>}

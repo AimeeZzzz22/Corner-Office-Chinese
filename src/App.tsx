@@ -26,6 +26,7 @@ import { Coach, GCtx, STEPS, TIPS, gEmit } from './Guide';
 import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, ruled, unreadChat, weekReview, QUICK_LATE, bossLine } from './work';
 import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
+import { THANKS } from './stories';
 import PetCard from './PetCard';
 import { tierOf } from './pet';
 import { ACTS, ActSheet, CalendarCard, FridgeCard, HomeTimer, workoutDaysIn, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
@@ -471,7 +472,7 @@ export default function App() {
           {menu && (
             <div className={menuX > 256 ? 'card menu left' : 'card menu'}>
               <div className="row"><Head id={menu} /><div><b>{COWORKERS[menu].name}</b><div className="sub">{COWORKERS[menu].role}</div><Hearts points={s.hearts[menu]} /></div></div>
-              <div className="sub">{ZH ? `离下一颗心 ${s.hearts[menu] % HEART_POINTS} / ${HEART_POINTS} · ${name}帮TA完成了 ${s.ordersDone[menu]} 张工作单` : `${s.hearts[menu] % HEART_POINTS} / ${HEART_POINTS} to the next heart · ${name} finished ${s.ordersDone[menu]} of their orders`}</div>
+              <div className="sub">{ZH ? `离下一颗心 ${s.hearts[menu] % HEART_POINTS} / ${HEART_POINTS} · 你帮TA完成了 ${s.ordersDone[menu]} 张工作单` : `${s.hearts[menu] % HEART_POINTS} / ${HEART_POINTS} to the next heart · you've done ${s.ordersDone[menu]} of their orders`}</div>
               {chat ? <div className="chat">“{(() => { const last = [...s.history].reverse().find((h) => h.who === menu && h.at > Date.now() - 3 * 864e5);
                 if (isBirthday(BIRTHDAY[menu])) return t("It's my birthday today! Thanks for stopping by.", '今天是我生日！谢谢你过来看我。');
                 if (last?.focus && last.focus !== t('Focus time', '专注时间')) return ZH ? `“${last.focus}”做得怎么样？谢谢你帮我${last.finished ? '完成' : '做'}「${last.job}」。` : `How did “${last.focus}” go? Thanks again for ${last.job.toLowerCase()}.`;
@@ -479,7 +480,7 @@ export default function App() {
               {(() => { const t = treatsToday(s.treats); return t.have.includes('macaron_tower') && !t.used.includes('macaron_tower')
                 ? <button className="opt g-gift" onClick={() => { play('heart_pop', 0.5); gEmit('gift'); up({ hearts: { ...s.hearts, [menu]: s.hearts[menu] + 2 }, treats: { ...t, used: [...t.used, 'macaron_tower'] }, notes: [...s.notes, ...thanks(menu, s.hearts[menu], s.hearts[menu] + 2)] }); }}><b>{tr('Share your macarons', '分享马卡龙')}</b><span>{tr('+2 friendship points', '友情 +2')}</span></button>
                 : <button className="opt" disabled><b>{tr('Give a gift', '送礼物')}</b><span>{tr('No gifts in the backpack yet', '背包里还没有礼物')}</span></button>; })()}
-              <button className="opt" onClick={openTray}><b>{t('Take an order', '接工作单')}</b><span>{ZH ? `打开${name}的工作单托盘` : `Opens ${name}'s order tray`}</span></button>
+              <button className="opt" onClick={openTray}><b>{t('Take an order', '接工作单')}</b><span>{t('See the orders waiting for you', '看看等你接的工作单')}</span></button>
             </div>
           )}
         </>
@@ -493,7 +494,7 @@ export default function App() {
         <>
           <div className="doodle"><span>{s.order.doing}</span></div>
           <div className="card focus-card">
-            <div className="label">{t('Your focus', '你的专注')}</div><div className="big">{s.order.focus}</div>
+            <div className="label real-tag">{t('In real life', '现实里')}</div><div className="big real-note hand">{s.order.focus}</div>
             <div className="fill-row time" style={{ ['--pct' as string]: `${Math.min(100, ((now - s.order.startedAt) / (s.order.endsAt - s.order.startedAt)) * 100)}%` }}><b className="pix">{mmss(left * (s.fast ? 60 : 1))}</b><span>{ZH ? `剩余 · 共 ${s.order.mins} 分钟` : `left of ${s.order.mins} min`}</span></div>
             {s.order.steps.length > 0 && (() => { const n = s.order.steps.length, d = s.order.steps.filter((x) => x.done).length; return (
               <div key={d === n ? 'all' : 'some'} className={`fill-steps${d === n ? ' all' : ''}`} style={{ ['--pct' as string]: `${(d / n) * 100}%` }}>
@@ -504,7 +505,7 @@ export default function App() {
               </div>); })()}
             <button className="btn ghost" onClick={() => { tap(); up({ phase: 'timesup' }); }}>{t('Stop early', '提前结束')}</button>
           </div>
-          <div className="card caption">{ZH ? `你专注做自己的事时，${name}在工位上处理工作单。` : `${name} works on the order at the desk while you focus on your own task.`}</div>
+          <div className="card caption">{s.order.jobTitle ? (ZH ? `在公司里，这段专注算作：${s.order.who ? `帮${COWORKERS[s.order.who].name}做` : ''}「${s.order.jobTitle}」` : `At the company, this focus counts as: ${s.order.jobTitle}${s.order.who ? ` for ${COWORKERS[s.order.who].name}` : ''}`) : t('Every minute you focus here counts as time at work.', '你在现实里专注的每一分钟，都算作在公司上班。')}</div>
         </>
       )}
 
@@ -526,7 +527,10 @@ export default function App() {
       {s.phase === 'result' && s.result && (
         <div className="result-wrap"><div className="card side">
           <div className="pix h1">{s.result.finished ? t('Nice work!', '干得漂亮！') : t('Good stopping point', '停在这里刚刚好')}</div>
-          <div className="sub">{s.result.finished ? (ZH ? `${name}完成了这张工作单。` : `${name} finished the order.`) : ZH ? `${name}做了 ${s.result.minutes} 分钟后收工了。` : `${name} wrapped up after ${s.result.minutes} min.`}</div>
+          <div className="sub">{(() => { const h = s.history[s.history.length - 1], r = s.result!, who = r.who ? COWORKERS[r.who].name : '', job = h?.job || ''; return r.finished
+            ? (ZH ? `你在现实里专注了 ${r.minutes} 分钟${h?.focus ? `（${h.focus}）` : ''}。在公司里，这算作${who ? `帮${who}` : ''}完成了「${job || '一段工作'}」。` : `You focused for ${r.minutes} min in real life${h?.focus ? ` (${h.focus})` : ''}. At the company, that counts as ${job ? `“${job}”` : 'a stretch of work'}${who ? ` for ${who}` : ''}, done.`)
+            : (ZH ? `你在现实里专注了 ${r.minutes} 分钟。在公司里，这张工作单先做到这里。` : `You focused for ${r.minutes} min in real life. At the company, the order stops here for now.`); })()}</div>
+          {s.result.finished && s.result.who && <div className="thanks-line"><Head id={s.result.who} size={34} /><div><b>{COWORKERS[s.result.who].name}</b><span>{THANKS[s.result.who]}</span></div></div>}
           {s.result.promoted && <div className="promo"><b className="pix">🎉 {ZH ? `升职啦！实习生${GRADE_NAME(s.result.promoted)}` : `Promoted! Intern ${GRADE_NAME(s.result.promoted)}`}</b><span>{ZH ? `加薪：以后每张工作单金币 +${s.result.promoted * RAISE * 100}%` : `A raise: +${s.result.promoted * RAISE * 100}% coins on every order from now on`}{s.result.promoted >= 2 ? t(', and +20% XP', '，经验也 +20%') : ''}</span></div>}
           <div className="gain"><div className="gain-chip coins"><Coin /><div><span className="pix">+{s.result.coins}</span><small>{t('coins', '金币')}</small></div></div><div className="gain-chip xpc"><i>⭐</i><div><span className="pix">+{s.result.xp}</span><small>{t('XP', '经验')}</small></div></div></div>
           {!!s.result.bonus?.length && <div className="bonus-list">{s.result.bonus.map((b) => <span key={b}>✦ {b}</span>)}</div>}
@@ -610,8 +614,8 @@ function Tray({ s, name, pick, back, next }: { s: Save; name: string; pick: (p: 
   return (
     <div className="dim"><div className="card panel">
       <div className="row"><Head id={COMPANIES[s.company].host} size={76} /><div><b>{COWORKERS[COMPANIES[s.company].host].name}</b> <span className="sub">{COWORKERS[COMPANIES[s.company].host].role}</span>
-        <div>{ZH ? `${s.firstOrder ? `${name}的第一张工作单在等着了。` : `给${name}的新工作单来了。`}你专注做自己的事时，${name}会完成这张工作单。` : `${s.firstOrder ? `${name}'s first work order is waiting.` : `Fresh orders for ${name}.`} ${name} does the order while you focus on your own work.`}</div></div></div>
-      <div className="between"><div className="pix h1">{ZH ? `给${name}挑一张工作单` : `Pick ${name}'s work order`}</div><div className="sub">{ZH ? `时长就是你的专注时间，任务是${name}的活儿。` : `The length is your focus time. The task is ${name}'s job.`}</div></div>
+        <div>{ZH ? `${s.firstOrder ? '你的第一张工作单在等着了。' : '新的工作单来了。'}你在现实里专注多久，在公司里就算作做了多久。` : `${s.firstOrder ? 'Your first work order is waiting.' : 'Fresh orders for you.'} However long you focus in real life counts as that much work here.`}</div></div></div>
+      <div className="between"><div className="pix h1">{t('Pick a work order', '挑一张工作单')}</div><div className="sub">{t('The length is how long you focus in real life. The task is what it counts as at work.', '时长就是你在现实里专注的时间，任务是它在公司里算作的事。')}</div></div>
       <div className="slips">
         {s.tray.map((t) => { const c = COWORKERS[t.who], on = !custom && p.mins === t.mins; return (
           <button key={t.mins} className={on ? 'slip on' : 'slip'} onClick={() => pick({ mins: t.mins, who: t.who, job: t.job })}>
@@ -637,20 +641,25 @@ function Tray({ s, name, pick, back, next }: { s: Save; name: string; pick: (p: 
 function Focus({ s, name, back, start }: { s: Save; name: string; back: () => void; start: (focus: string, type: TaskType, steps: string[]) => void }) {
   const p = s.picked!; const c = p.who ? COWORKERS[p.who] : null;
   const [focus, setFocus] = useState(''); const [type, setType] = useState<TaskType>('Reading'); const [steps, setSteps] = useState(['', '', '']);
+  // one tap for what you did recently (or tiny ideas for the 1-minute practice order)
+  const recent = useMemo(() => p.practice ? [t('Tidy my desk', '收拾一下桌子'), t('Drink some water', '喝口水'), t('Stretch', '伸个懒腰')]
+    : [...new Set([...s.history].reverse().map((h) => h.focus.trim()).filter(Boolean))].slice(0, 4), [s.history, p.practice]);
   return (
     <div className="dim"><div className="card panel">
-      <div className="row"><Head id={COMPANIES[s.company].host} size={76} /><div><b>{COWORKERS[COMPANIES[s.company].host].name}</b> <span className="sub">{COWORKERS[COMPANIES[s.company].host].role}</span><div>{ZH ? `选得好。工作单交给${name}，这段时间你要专注做什么？` : `Nice pick. ${name} handles the order. What will you focus on meanwhile?`}</div></div></div>
+      <div className="row"><Head id={COMPANIES[s.company].host} size={76} /><div><b>{COWORKERS[COMPANIES[s.company].host].name}</b> <span className="sub">{COWORKERS[COMPANIES[s.company].host].role}</span><div>{t('Nice pick. What will you do in real life for this stretch?', '选得好。这段时间，你现实里要做什么？')}</div></div></div>
       <div className="pix h1">{t('Set your focus', '设定你的专注')}</div>
       <div className="cols">
-        <div className="slip on fixed"><div className="mins"><span className="pix">{p.mins}</span> {t('min', '分钟')}</div>
+        <div className="slip on fixed"><div className="counts">{t('At work, this counts as', '在公司里，这段专注算作')}</div><div className="mins"><span className="pix">{p.mins}</span> {t('min', '分钟')}</div>
           {c ? <><div className="for"><Head id={c.id} size={30} /><b>{t('For ', '帮')}{c.name}</b></div><div className="job">{c.jobs[p.job].title}</div></> : <div className="job">{t('Custom time', '自定时间')}</div>}
           <div className="reward"><Coin /> +{p.practice ? PRACTICE_PAY : coinsAt(pay(p.mins), s.xp)} {t('coins', '金币')} · +{p.practice ? PRACTICE_PAY : xpAt(pay(p.mins), s.xp)} {t('XP', '经验')}</div></div>
         <div className="form">
-          <b>{t('What will you focus on in real life?', '现实中你要专注做什么？')}</b>
-          <input className="field" autoFocus maxLength={60} placeholder={t('Read chapter 3', '读第三章')} value={focus} onChange={(e) => setFocus(e.target.value)} />
+          <div className="real-box"><b className="real-tag">{t('In real life', '现实里')}</b>
+            <span className="real-q">{t('What will you do for these minutes?', '这段时间，你现实里要做什么？')}</span>
+            <input className="field hand" autoFocus maxLength={60} placeholder={p.practice ? t('Tidy my desk', '收拾一下桌子') : t('Read chapter 3', '读第三章')} value={focus} onChange={(e) => setFocus(e.target.value)} />
+            {recent.length > 0 && <div className="chips real-chips">{recent.map((x) => <button key={x} className={x === focus ? 'chip on hand' : 'chip hand'} onClick={() => setFocus(x)}>{x}</button>)}</div>}</div>
           <b>{t('What kind of task is it?', '这是哪类任务？')}</b>
           <div className="chips">{TASK_TYPES.map((t) => <button key={t} className={t === type ? 'chip on' : 'chip'} onClick={() => setType(t)}>{TYPE_LABEL[t]}</button>)}</div>
-          <div className="info">{c ? <><Head id={c.id} size={32} /> {ZH ? `你专注的时候，${name}会帮${c.name}做这张工作单。完成可得 1/10 颗心。` : `${name} does this order for ${c.name} while you focus. Finishing adds 1/10 heart.`}</> : <>{t('A custom-time order has no coworker, so it adds no heart.', '自定时间的工作单不帮同事，所以不加心。')}</>}</div>
+          <div className="info">{c ? <><Head id={c.id} size={32} /> {ZH ? `做完后，${c.name}会谢谢你花的这段时间，+1/10 颗心。` : `When you finish, ${c.name} will thank you for your time: +1/10 heart.`}</> : <>{t('A custom-time order has no coworker, so it adds no heart.', '自定时间的工作单不帮同事，所以不加心。')}</>}</div>
           <b>{t('Small steps', '小步骤')} <span className="sub">{t('optional', '可选')}</span></b>
           {steps.map((st, i) => <input key={i} className="field small" maxLength={50} placeholder={t('Add a step', '添加一步')} value={st} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? e.target.value : x)))} />)}
         </div>

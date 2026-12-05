@@ -108,8 +108,8 @@ function Tasklet({ s, name, chrome, take, tab0, practice }: { s: Save; name: str
                 </div>
                 <div className="pc-main">
                   {tab === 'new' && <>
-                    <div className="pc-h">{ZH ? `给${name}的新工作单` : `New orders for ${name}`}</div>
-                    <div className="sub">{ZH ? `选一张，再设定你要专注做的事。你忙自己的事时，${name}会去完成这张工作单。` : `Pick one and set your focus. ${name} does the order while you work on your own thing.`}</div>
+                    <div className="pc-h">{tx('New orders for you', '给你的新工作单')}</div>
+                    <div className="sub">{tx('Pick one, then write what you will do in real life. Your focus counts as this order at work.', '选一张，再写下你现实里要做的事。你的专注，在公司里就算作这张工作单。')}</div>
                     <div className="pc-list">
                       {practice && (() => { const h = COWORKERS[co.host]; return (   // the first-day guide's practice order: one minute
                         <div className="pc-row g-practice">
@@ -151,7 +151,7 @@ function Tasklet({ s, name, chrome, take, tab0, practice }: { s: Save; name: str
                         <div key={h.at} className="pc-row past">
                           <div className="pc-mins pix">{h.mins}<small>{tx('min', '分钟')}</small></div>
                           {h.who ? <Head id={h.who} size={34} /> : <span className="head blank" style={{ width: 34, height: 34 }}>⏱</span>}
-                          <div className="pc-what"><b>{h.job}</b><span>{h.who ? (ZH ? `帮${COWORKERS[h.who].name} · ` : `For ${COWORKERS[h.who].name} · `) : ''}{tx('You: ', '你：')}{h.focus}{h.steps ? (ZH ? ` · ${h.stepsDone}/${h.steps} 步` : ` · ${h.stepsDone}/${h.steps} steps`) : ''}</span><small>{when(h.at)}</small></div>
+                          <div className="pc-what"><b>{h.job}</b><span>{h.who ? (ZH ? `帮${COWORKERS[h.who].name} · ` : `For ${COWORKERS[h.who].name} · `) : ''}{tx('In real life: ', '现实里：')}{h.focus}{h.steps ? (ZH ? ` · ${h.stepsDone}/${h.steps} 步` : ` · ${h.stepsDone}/${h.steps} steps`) : ''}</span><small>{when(h.at)}</small></div>
                           <span className={h.finished ? 'pc-res ok' : 'pc-res'}>{h.finished ? tx('Finished', '已完成') : ZH ? `停在 ${h.worked} 分钟` : `Stopped at ${h.worked} min`}</span>
                           <div className="pc-pay">+{h.coins} {tx('coins', '金币')}<br /><span>{h.finished && h.who ? tx('+1/10 heart', '+1/10 颗心') : tx('no heart', '没有心')}</span></div>
                         </div>))}

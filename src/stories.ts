@@ -55,3 +55,19 @@ export const STORY: Record<CoworkerId, string[]> = {
     t('Bean purrs when you walk in. Everyone noticed.', '你一进门豆豆就呼噜呼噜。大家都注意到了。')],
 };
 export const beatAt = (id: CoworkerId, hearts: number) => { const i = STORY_AT.indexOf(hearts); return i >= 0 ? STORY[id]?.[i] ?? null : null; };
+
+// How each coworker says thanks when your focus counts as their order (one voice each; see the coworker profiles doc).
+export const THANKS: Record<CoworkerId, string> = {
+  margaux: t('Good. Just in time.', '很好，赶上了。'),
+  priya: t("Done and logged. I've ticked it off for you ✓", '已经帮你记上了，打了个勾 ✓'),
+  theo: t('Thank you!! Just in time, I was about to need it!', '谢谢你！刚好赶上要用！'),
+  camille: t('You caught the little things too. So careful.', '连小地方都照顾到了，好细心。'),
+  jonah: t('(a tiny drawing of a thumbs-up)', '（画了一个小小的赞）'),
+  odette: t('Thank you, dear. Go have a cup of tea.', '辛苦啦，去喝杯茶吧。'),
+  rio: t('YES! This is exactly it! Thank you!!', '对！就是这个！谢谢谢谢！'),
+  sam: t('Good. Thanks.', '好。谢了。'),
+  ada: t("You're the best! Here, a sticker ✦", '你最好了！送你一张贴纸 ✦'),
+  kofi: t('The players are going to love this.', '玩家会喜欢的。'),
+  mei: t('Done? Great. One less thing.', '好了？那就好，又少一件事。'),
+  bean: t('(Bean headbutts your hand)', '（豆豆用头蹭了蹭你的手）'),
+};

@@ -2210,3 +2210,15 @@ button.mg2-pill { cursor: pointer; } button.mg2-pill:disabled { cursor: default;
 .wcal-log i { width: 20px; height: 20px; background-size: 120px 20px; image-rendering: pixelated; }
 .wcal-log span, .wcal-log em { color: #8a7a6a; font-style: normal; white-space: nowrap; } .wcal-log b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wcal-empty { margin: 0 16px; font-size: 13px; color: #8a7a6a; text-align: center; padding: 10px; border: 2px dashed #d9cbb0; background: #fff; }
+
+/* "One effort, two names": the company side is plain; the real-life side is a yellow sticky note */
+.real-tag { display: inline-block; font-size: 12px; font-weight: 700; color: #6b5410; letter-spacing: .05em; }
+.real-note { background: #fff7d6; border: 2px dashed #e8d48f; border-radius: 10px; padding: 6px 10px; color: #6b5410; font-size: 22px; transform: rotate(-1deg); overflow-wrap: anywhere; }
+.real-box { display: grid; gap: 6px; background: #fff7d6; border: 2px dashed #e8d48f; border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.real-box .real-q { font-size: 13px; color: #6b5410; }
+.real-box .field { background: #fffdf3; border-color: #e0c877; color: #6b5410; font-size: 20px; }
+.real-chips .chip { background: #fffdf3; border-style: dashed; border-color: #d9be63; color: #6b5410; font-size: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.real-chips .chip.on { background: #fde9a6; border-style: solid; }
+.slip .counts { font-size: 12px; font-weight: 700; color: var(--muted); }
+.thanks-line { display: flex; align-items: center; gap: 10px; background: var(--card); border: 2px solid var(--edge); border-radius: 12px; padding: 8px 12px; text-align: left; }
+.thanks-line > div { display: grid; gap: 2px; min-width: 0; } .thanks-line span { overflow-wrap: anywhere; }
