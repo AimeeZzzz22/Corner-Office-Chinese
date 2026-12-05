@@ -76,11 +76,17 @@ def back():
     poly(d, [(0, 40, 44), (0, 40, 70), (0, 92, 70), (0, 92, 44)], C['corkF'])
     poly(d, [(0, 42, 46), (0, 42, 68), (0, 90, 68), (0, 90, 46)], C['cork'])
     for (a, z) in ((50, 60), (64, 52), (78, 62), (58, 50), (84, 54)): x, y = P(0, a, z); d.point((x, y), fill=C['corkD'])
+    # two small wooden brackets under the shelf (drawn first: the shelf sits on them): a strip on the wall, an arm
+    # under the board and a brace between them
+    for b in (44, 104):
+        poly(d, [(0, b, 80), (0, b, 67), (0, b + 2, 67), (0, b + 2, 80)], C['shelfF'])          # on the wall
+        poly(d, [(0, b, 80), (6, b, 80), (6, b, 78.5), (0, b, 78.5)], C['shelfF'])                # under the board
+        d.line([P(0.5, b, 69), P(6, b, 79)], fill=C['shelfF'], width=2)                          # the brace
+        d.line([P(0, b + 2, 67), P(0, b + 2, 80)], fill=hx('#9c7650'))
     poly(d, [(0, 36, 84), (7, 36, 84), (7, 112, 84), (0, 112, 84)], C['shelf'])
     poly(d, [(7, 36, 84), (7, 36, 80), (7, 112, 80), (7, 112, 84)], C['shelfF'])
     poly(d, [(0, 112, 84), (7, 112, 84), (7, 112, 80), (0, 112, 80)], C['shelfF'])
     d.line([P(7, 36, 80), P(7, 112, 80)], fill=C['wood'])
-    for a in (44, 104): d.polygon([P(0, a, 80), P(4, a, 80), P(0, a, 74)], fill=C['wood'])
     # a rug in front of the desk
     def ell(ca, cb, r, col):
         d.polygon([P(ca + r * math.cos(t / 40 * 2 * math.pi), cb + r * math.sin(t / 40 * 2 * math.pi), 0) for t in range(40)], fill=col)
