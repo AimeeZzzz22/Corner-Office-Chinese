@@ -2262,3 +2262,4 @@ button.mg2-pill { cursor: pointer; } button.mg2-pill:disabled { cursor: default;
 .ask-opts { display: flex; gap: 8px; flex-wrap: wrap; }
 .ask-opts .chip { font-size: 16px; padding: 8px 18px; }
 .ask-panel textarea { width: 100%; box-sizing: border-box; resize: none; font-family: inherit; font-size: 14px; padding: 8px 10px; }
+.ask-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.55; color: var(--muted); }

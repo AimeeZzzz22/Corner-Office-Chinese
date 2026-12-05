@@ -27,7 +27,8 @@ import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, 
 import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
 import { THANKS } from './stories';
-import { DailyAsk, FeedbackBox, VERSION, askTonight, copySave } from './Feedback';
+import { AnalyticsAsk, DailyAsk, FeedbackBox, VERSION, askTonight, copySave, dayNo } from './Feedback';
+import { privateWords, startAnalytics, track } from './analytics';
 import PetCard from './PetCard';
 import { tierOf } from './pet';
 import { ACTS, ActSheet, CalendarCard, FridgeCard, HomeTimer, workoutDaysIn, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
@@ -98,6 +99,11 @@ export default function App() {
   const deco = decoPreview === undefined ? holidayOn() : decoPreview;
   const bdays = birthdayToday(COMPANIES[s.company].people);
   const crew = inToday(s);
+  // playtest analytics: started with the player's choice; the name and real-life notes are kept out of recordings
+  useEffect(() => { privateWords([s.name, ...s.history.map((h) => h.focus), ...s.checkins.map((c) => c.note), ...(s.homeLog ?? []).map((h) => h.what)]); }, [s.name, s.history.length, s.checkins.length, s.homeLog?.length]);
+  useEffect(() => { startAnalytics(s.analytics, { company: s.company, day: dayNo(s) }); if (s.analytics) track('app_open', { phase: s.phase, day: dayNo(s), onboarding: s.guide >= 0 || !s.lookDone }); }, [s.analytics]);
+  useEffect(() => { if (s.guide >= 0) track('guide_step', { i: s.guide, step: STEPS[s.guide]?.id ?? '' }); else if (s.lookDone) track('guide_end', {}); }, [s.guide]);
+  useEffect(() => { track('phase', { phase: s.phase }); }, [s.phase]);
   const [fbOpen, setFbOpen] = useState(false); const [saveCopied, setSaveCopied] = useState<'' | 'ok' | 'fail'>('');   // weekends: 0–2 coworkers doing overtime
   // welcome back: after 6 hours or more away, a little card of what happened meanwhile (only good news, never a penalty)
   const [away] = useState(() => (s.lookDone && s.guide < 0 && ['free', 'desk'].includes(s.phase) && Date.now() - s.lastSeen > 6 * 36e5 ? s.lastSeen : 0));
@@ -295,12 +301,14 @@ export default function App() {
     const startedAt = Date.now(), ms = (p.mins * 60000) / (s.fast ? 60 : 1);
     const order: Order = { mins: p.mins, who: p.who, jobTitle: job?.title ?? t('Custom time', '自定时间'), doing: job ? (ZH ? `帮${COWORKERS[p.who!].name}${job.doing.replace(/^正在/, '')}……` : `${job.doing} for ${COWORKERS[p.who!].name}...`) : t('Working...', '工作中……'),
       focus: focus.trim() || t('Focus time', '专注时间'), type, steps: steps.filter((t) => t.trim()).map((text) => ({ text, done: false })), startedAt, endsAt: startedAt + ms, practice: p.practice };
+    track('order_start', { mins: p.mins, practice: !!p.practice, coworker: p.who, type, steps: order.steps.length, wroteFocus: !!focus.trim(), day: dayNo(s) });
     play('order_start'); setNow(startedAt); up({ order, phase: 'work', firstOrder: false });
   };
 
   // Finished: coins, XP and 1 point (1/10 heart). Stopping: coins and XP for the time worked, no heart.
   const end = (finished: boolean) => {
     const o = s.order!; const total = o.endsAt - o.startedAt;
+    track('order_end', { finished, mins: o.mins, worked: Math.round((Math.min(Date.now(), o.endsAt) - o.startedAt) / 60000), practice: !!o.practice, day: dayNo(s) });
     const worked = Math.min(o.mins, Math.floor((Math.min(Date.now(), o.endsAt) - o.startedAt) / total * o.mins));
     const reward = o.practice ? (finished ? PRACTICE_PAY : 0) : finished ? pay(o.mins) : worked >= o.mins ? pay(o.mins) : Math.floor(pay(o.mins) * (worked / o.mins) / 5) * 5;
     const bday = !!o.who && finished && isBirthday(BIRTHDAY[o.who]);   // an order on their birthday counts double for friendship
@@ -412,8 +420,9 @@ export default function App() {
             <input type="range" min={0} max={1} step={0.05} value={s.musicVol} disabled={!s.music} onChange={(e) => up({ musicVol: +e.target.value })} aria-label={t('Music volume', '音乐音量')} /></label>
           {(s.phase === 'free' || s.phase === 'desk') && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ guide: 0, tipsSeen: [] }); }}>{t('Replay the first-day guide', '重看新手引导')}</button>}
           <div className="set-h">{t('Demo test', '测试版')}</div>
+          <label><input type="checkbox" checked={!!s.analytics} onChange={(e) => up({ analytics: e.target.checked })} /> {t('Help improve the game (anonymous)', '帮忙改进游戏（匿名记录操作）')}</label>
           <button className="btn ghost" onClick={() => { tap(); setSettings(false); setFbOpen(true); }}>{t('Send feedback', '反馈 / 报告问题')}</button>
-          <button className="btn ghost" onClick={async () => { tap(); setSaveCopied((await copySave(s)) ? 'ok' : 'fail'); }}>{t('Copy my save (for bug reports)', '复制存档（报告 bug 时用）')}</button>
+          <button className="btn ghost" onClick={async () => { tap(); setSaveCopied((await copySave(s)) ? 'ok' : 'fail'); track('save_copied', {}); }}>{t('Copy my save (for bug reports)', '复制存档（报告 bug 时用）')}</button>
           {saveCopied && <div className="set-note">{saveCopied === 'ok' ? t('Copied. Paste it into your message along with the bug.', '已复制，和 bug 描述一起发过去就好。') : t("Couldn't copy here. Try another browser.", '这里没法复制，换个浏览器试试。')}</div>}
           <div className="set-ver">{VERSION}</div>
           {DEV && <>
@@ -592,7 +601,7 @@ export default function App() {
       {tip && s.guide < 0 && (() => { const tp = TIPS.find((x) => x.id === tip.id)!; return <Coach key={tip.id} tip c={gctx} st={tp.steps[tip.i]} step={tip.i} total={tp.steps.length} stage={stage}
         next={() => (tip.i + 1 >= tp.steps.length ? endTip(true) : setTip({ id: tip.id, i: tip.i + 1 }))} skip={() => { tap(); endTip(true); }} />; })()}
       {vibes && <VibeGallery sheet={sheet} who={name} close={() => setVibes(false)} />}
-      {needClock && !pcOpen && <button className={s.phase === 'desk' ? 'clockin at-desk' : 'clockin'} onClick={() => { const at = minsNow(); const late = rules.clockIn !== null && at > rules.clockIn + rules.grace; play(late ? 'ui_tap' : 'coin', 0.5); up(clockIn(s)); setClockToast(late ? (ZH ? `${fmtClock(at)} 打卡（稍微晚了一点）` : `Clocked in at ${fmtClock(at)} (a little late)`) : (ZH ? `${fmtClock(at)} 准时打卡 ✓` : `Clocked in at ${fmtClock(at)}, on time ✓`)); setTimeout(() => setClockToast(null), 3200); }}>
+      {needClock && !pcOpen && <button className={s.phase === 'desk' ? 'clockin at-desk' : 'clockin'} onClick={() => { const at = minsNow(); const late = rules.clockIn !== null && at > rules.clockIn + rules.grace; play(late ? 'ui_tap' : 'coin', 0.5); track('clock_in', { late, day: dayNo(s) }); up(clockIn(s)); setClockToast(late ? (ZH ? `${fmtClock(at)} 打卡（稍微晚了一点）` : `Clocked in at ${fmtClock(at)} (a little late)`) : (ZH ? `${fmtClock(at)} 准时打卡 ✓` : `Clocked in at ${fmtClock(at)}, on time ✓`)); setTimeout(() => setClockToast(null), 3200); }}>
         <i>🕘</i><span><b>{t('Clock in', '打卡')}</b><small>{ZH ? `上班 ${fmtClock(rules.clockIn!)} · 现在 ${fmtClock(minsNow())}` : `Starts ${fmtClock(rules.clockIn!)} · now ${fmtClock(minsNow())}`}</small></span></button>}
       {clockToast && <div className="clock-toast">{clockToast}</div>}
       {meetWalk && !meet && <div className="clock-toast walk">{rules.boss === 'rio' ? (ZH ? `去找${COWORKERS[rules.boss].name}，一起去茶水间喝杯咖啡……` : `Going to get ${COWORKERS[rules.boss].name}, then coffee in the kitchen...`) : (ZH ? `正走去${COWORKERS[rules.boss].name}的办公室……` : `Walking to ${COWORKERS[rules.boss].name}'s office...`)}</div>}
@@ -623,7 +632,8 @@ export default function App() {
           <button className="btn primary" onClick={() => { tap(); setWelcomeBack(false); }}>{t("Let's go", '开始吧')}</button>
         </div></div>; })()}
       {fbOpen && <FeedbackBox s={s} close={() => setFbOpen(false)} />}
-      {askTonight(s) && !seated && !actOpen && !s.homeTask && !s.sleep && !fbOpen && !settings && <DailyAsk s={s} answer={(a, note) => up({ checkins: [...s.checkins, { day: new Date().toDateString(), a, note }].slice(-60) })} />}
+      {s.analytics === null && (s.phase === 'booth' || (s.lookDone && s.guide < 0 && (s.phase === 'free' || s.phase === 'desk') && !spot && !shop && !menu && !pcOpen && !welcomeBack)) && <AnalyticsAsk s={s} answer={(yes) => up({ analytics: yes })} />}
+      {askTonight(s) && !seated && !actOpen && !s.homeTask && !s.sleep && !fbOpen && !settings && <DailyAsk s={s} answer={(a, note) => { track('checkin', { answer: a, wroteNote: !!note, day: dayNo(s) }); up({ checkins: [...s.checkins, { day: new Date().toDateString(), a, note }].slice(-60) }); }} />}
       {week && <WeekJournal s={s} name={name} start={week.start} sample={week.sample} close={() => setWeek(null)} />}
     </div>
   );

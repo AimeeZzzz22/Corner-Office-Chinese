@@ -4,6 +4,7 @@ import { ZH, t } from './lang';
 import { Save } from './state';
 import { Head } from './ui';
 import { play } from './sfx';
+import { track } from './analytics';
 
 // ---------------- for the demo's testers: a version line, a feedback box, a copy of the save, and one evening question ----------------
 export const VERSION = `demo 0.9 · ${typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}`;
@@ -41,7 +42,7 @@ export function FeedbackBox({ s, close }: { s: Save; close: () => void }) {
         <button className="btn ghost" onClick={close}>{t('Close', '关闭')}</button>
         <div className="fb-btns">
           {FEEDBACK_URL && <a className="btn ghost" href={FEEDBACK_URL} target="_blank" rel="noreferrer">{t('Open the questionnaire', '打开问卷')}</a>}
-          <button className="btn primary" onClick={async () => { play('ui_tap', 0.4); setDone((await copy(all)) ? 'copied' : 'manual'); }}>{t('Copy feedback', '复制反馈')}</button>
+          <button className="btn primary" onClick={async () => { play('ui_tap', 0.4); setDone((await copy(all)) ? 'copied' : 'manual'); track('feedback_copied', { length: text.trim().length }); }}>{t('Copy feedback', '复制反馈')}</button>
         </div>
       </div>
     </div></div>
@@ -66,6 +67,26 @@ export function DailyAsk({ s, answer }: { s: Save; answer: (a: 0 | 1 | 2 | null,
       <div className="between foot">
         <button className="btn ghost" onClick={() => answer(null, '')}>{t('Skip', '跳过')}</button>
         <button className="btn primary" disabled={a === null && !note.trim()} onClick={() => { play('heart_pop', 0.4); answer(a, note.trim()); }}>{t('Done', '好了')}</button>
+      </div>
+    </div></div>
+  );
+}
+
+// asked once, right after the offer letter (or once later, for saves from before this existed)
+export function AnalyticsAsk({ s, answer }: { s: Save; answer: (yes: boolean) => void }) {
+  const host = COMPANIES[s.company].host;
+  return (
+    <div className="dim"><div className="card panel ask-panel">
+      <div className="ask-top"><Head id={host} size={44} /><div><b>{t('This is a test version', '这是测试版')}</b><span className="sub">{t('One question before you start', '开始前问你一件事')}</span></div></div>
+      <div className="ask-q pix">{t('Can the game record how you use it, so I can see where people get stuck?', '可以让游戏记录你是怎么玩的吗？这样我能看出大家在哪里卡住。')}</div>
+      <ul className="ask-list">
+        <li>{t('Records: your clicks and the screens you see, without your name.', '会记录：你的点击和看到的画面，不带你的名字。')}</li>
+        <li>{t("Never records: your name, or anything you write about your real life.", '不会记录：你的名字，以及你写下的任何现实里的事。')}</li>
+        <li>{t('You can turn it off any time in Settings.', '随时可以在「设置」里关掉。')}</li>
+      </ul>
+      <div className="between foot">
+        <button className="btn ghost" onClick={() => answer(false)}>{t('No thanks', '不用了')}</button>
+        <button className="btn primary" onClick={() => { play('ui_tap', 0.4); answer(true); }}>{t('Sure, happy to help', '好，帮你一下')}</button>
       </div>
     </div></div>
   );
