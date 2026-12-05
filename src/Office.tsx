@@ -114,7 +114,7 @@ export interface OfficeProps {
   goDesk?: number;     // bump to walk the player to their desk
   goBoss?: { n: number; id: CoworkerId; via?: string } | null;   // via: a place the two of you then walk to together (Rio: the kitchen)   // walk the player over to a coworker (the boss, for a one-to-one); onBoss fires on arrival
   onBoss?: (id: CoworkerId) => void;
-  extras?: { fridge: boolean; surprise: boolean; game?: boolean; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null; think?: string[] | null };   // a treat waiting in the fridge; the welcome gift still waiting
+  extras?: { fridge: boolean; surprise: boolean; game?: boolean; workoutDays?: number[]; monthDays?: number; firstDow?: number; deco?: string | null; doing?: string | null; pose?: Seat | null; towel?: boolean; steam?: boolean; dark?: boolean; food?: string | null; pet?: string | null; petWear?: string[]; petFollow?: boolean; petBedside?: boolean; petHeart?: number; lamps?: boolean[]; clothes?: HTMLCanvasElement | null; think?: string[] | null };   // a treat waiting in the fridge; the welcome gift still waiting
   onSpot?: (kind: 'food' | 'fridge' | 'surprise' | 'game') => void;
   onAct?: (key: HomeAct, id?: string, action?: string) => void; actLabel?: (key: HomeAct) => string;
   actMenu?: (id: string) => { id: string; label: string }[] | string; onTowelOff?: () => void; onPet?: () => void;
@@ -531,6 +531,15 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
             ctx.fillStyle = '#b8acf0'; ctx.fillRect(mx0 * S + 3, ry + 4, mw - 6, Math.max(2, rh / 4));
           }
         }
+      }
+      if (co.acts && extrasRef.current?.workoutDays) {   // the workout calendar on the bedroom wall: this month, a tick for every day you worked out
+        const ex2 = extrasRef.current, cx = 166 * S, cy = 64 * S, n = ex2.monthDays ?? 31, f = ex2.firstDow ?? 0, done = new Set(ex2.workoutDays);
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(cx + 3, cy + 3, 16 * S, 20 * S);
+        ctx.fillStyle = '#fffdf6'; ctx.fillRect(cx, cy, 16 * S, 20 * S); ctx.strokeStyle = '#5b4a3a'; ctx.lineWidth = 3; ctx.strokeRect(cx + 1.5, cy + 1.5, 16 * S - 3, 20 * S - 3);
+        ctx.fillStyle = '#e36f6f'; ctx.fillRect(cx + 3, cy + 3, 16 * S - 6, 4 * S);   // red header band
+        ctx.fillStyle = '#5b4a3a'; ctx.fillRect(cx + 7 * S, cy - 2 * S, 2 * S, 3 * S);   // the nail and string
+        for (let d = 1; d <= n; d++) { const k = d - 1 + f, gx = cx + 3 + 3 + (k % 7) * 5.4, gy = cy + 4 * S + 6 + Math.floor(k / 7) * 7;
+          if (done.has(d)) { ctx.fillStyle = '#3fa66b'; ctx.fillRect(gx, gy, 4, 5); } else { ctx.fillStyle = '#d8cbb8'; ctx.fillRect(gx + 1, gy + 2, 2, 2); } }
       }
       if (editRef.current && rowsRef.current) {     // label editor: colour every tile by its label
         const col: Record<string, string> = { '#': 'rgba(40,30,40,.55)', S: 'rgba(230,50,50,.45)', T: 'rgba(255,210,0,.6)', '.': 'rgba(60,200,90,.35)' };

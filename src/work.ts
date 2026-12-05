@@ -21,8 +21,8 @@ export const minsNow = (d = new Date()) => d.getHours() * 60 + d.getMinutes();
 export const fmtClock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export const focusOn = (s: Save, day: string) => s.history.filter((h) => new Date(h.at).toDateString() === day).reduce((a, h) => a + h.worked, 0);
 export const rulesOf = (s: Save) => WORK[s.company];
-// the work rules start on the player's first real day (after orientation)
-export const ruled = (s: Save, d = new Date()) => !!s.day1 && isWorkday(d) && new Date(d.toDateString()).getTime() >= new Date(s.day1).getTime();
+// day1 = orientation day (the rest of that day, if any, is free work); the work rules start the day after it
+export const ruled = (s: Save, d = new Date()) => !!s.day1 && isWorkday(d) && new Date(d.toDateString()).getTime() > new Date(s.day1).getTime();
 
 // what the boss says, by company: Margaux is precise and a little stern but kind; Rio is relaxed and warm
 const LINES = {
@@ -76,7 +76,7 @@ export function clockIn(s: Save, now = new Date()): Partial<Save> {
 export function weekReview(s: Save, weekStartOf: (d: Date) => Date, key: string, force?: 'award' | 'meet'): Partial<Save> | null {
   if (!force && (!s.day1 || s.reviewWeek === key)) return null;
   const r = rulesOf(s), last = weekStartOf(new Date(Date.now() - 7 * 864e5)).getTime();
-  const days = Array.from({ length: 5 }, (_, i) => new Date(last + i * 864e5)).filter((d) => d.getTime() >= new Date(s.day1 || 0).getTime());
+  const days = Array.from({ length: 5 }, (_, i) => new Date(last + i * 864e5)).filter((d) => d.getTime() > new Date(s.day1 || 0).getTime());
   const missed = force === 'meet' ? 2 : days.filter((d) => focusOn(s, d.toDateString()) < r.minFocus).length;
   const onTime = force === 'award' || (r.clockIn !== null && days.length >= 3 && days.every((d) => { const c = s.clock[d.toDateString()]; return c !== undefined && c <= r.clockIn! + r.grace; }));
   const msgs: ChatMsg[] = [], now = Date.now();

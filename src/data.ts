@@ -86,7 +86,7 @@ export const GRADE_NAME = (g: number) => (t(['I', 'II', 'III'][g], ['一级', '�
 export const coinsAt = (base: number, xp: number) => Math.round(base * (1 + RAISE * gradeOf(xp)) / 5) * 5;
 export const xpAt = (base: number, xp: number) => (gradeOf(xp) >= 2 ? Math.round(base * 1.2) : base);
 
-export type HomeAct = 'cook' | 'read' | 'workout' | 'study' | 'door' | 'fridge' | 'eat' | 'shower' | 'bed' | 'sit' | 'lamp' | 'toilet';
+export type HomeAct = 'cook' | 'read' | 'workout' | 'study' | 'door' | 'fridge' | 'eat' | 'shower' | 'bed' | 'sit' | 'lamp' | 'toilet' | 'calendar';
 // seat: where the player sits (map px of the feet, a facing 0 right / 1 away / 2 left / 3 towards you), the part of the
 // picture redrawn over them (the sofa's back, a chair back, the duvet), or lying down on the bed
 export interface Seat { x: number; y: number; dir: 0 | 1 | 2 | 3; cover?: [number, number, number, number]; lie?: boolean; mode?: 'toilet' | 'workout' }   // mode: sitting on the loo, or working out on the mat
@@ -136,6 +136,7 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
     { id: 'sofaM', key: 'read', name: t('Sofa', '沙发'), at: [336, 174], stand: [20, 10], also: [[21, 10]], seat: { x: 336, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'sofaR', key: 'read', name: t('Sofa', '沙发'), at: [354, 174], stand: [22, 10], seat: { x: 354, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'bed', key: 'bed', name: t('Bed', '床'), at: [160, 150], stand: [12, 11], seat: { x: 151, y: 178, dir: 3, lie: true, cover: [151, 159, 42, 41] } },
+    { id: 'calendar', key: 'calendar', name: t('Workout calendar', '健身日历'), at: [174, 86], stand: [10, 6] },   // on the bedroom wall, between the window and the mirror
     { id: 'mat', key: 'workout', name: t('Yoga mat', '瑜伽垫'), at: [248, 140], stand: [16, 9] },   // you stand beside it: it unrolls where you were going to stand
     { id: 'kitchen', key: 'cook', name: t('Kitchen', '厨房'), at: [344, 222], stand: [21, 15] },
     { id: 'fridge', key: 'fridge', name: t('Fridge', '冰箱'), at: [312, 204], stand: [19, 15] },

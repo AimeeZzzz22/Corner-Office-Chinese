@@ -28,17 +28,22 @@ const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); retu
 
 // the little card for one activity: what to do and for how long
 export function ActSheet({ k, s, start, close }: { k: Act; s: Save; start: (task: HomeTask) => void; close: () => void }) {
-  const a = ACTS[k]; const [what, setWhat] = useState(a.ideas[0]); const [mins, setMins] = useState(20);
+  const a = ACTS[k]; const [what, setWhat] = useState(a.ideas[0]); const [own, setOwn] = useState(''); const [mins, setMins] = useState(20);
+  const [custom, setCustom] = useState(false);   // your own length, 5 to 120 minutes in steps of 5
+  const step = (d: number) => { play('ui_tap', 0.4); if (!custom) { setCustom(true); setMins(25); } else setMins((m) => Math.max(5, Math.min(120, m + d))); };
+  const doing = own.trim() || what;
   return (
     <div className="card home-sheet" onClick={(e) => e.stopPropagation()}>
       <div className="hs-head"><i>{a.emoji}</i><div><b className="pix">{a.title}</b><span>{t('At home · for yourself', '在家 · 为自己')}</span></div></div>
       <div className="hs-label">{t('What will you do?', '做什么？')}</div>
-      <div className="hs-chips">{a.ideas.map((x) => <button key={x} className={x === what ? 'on' : ''} onClick={() => { play('ui_tap', 0.4); setWhat(x); }}>{x}</button>)}</div>
+      <div className="hs-chips">{a.ideas.map((x) => <button key={x} className={x === what && !own.trim() ? 'on' : ''} onClick={() => { play('ui_tap', 0.4); setWhat(x); setOwn(''); }}>{x}</button>)}</div>
+      <input className="hs-own" value={own} maxLength={40} onChange={(e) => setOwn(e.target.value)} placeholder={t('…or write your own', '……或者写下你自己的')} />
       <div className="hs-label">{t('For how long?', '多长时间？')}</div>
-      <div className="hs-chips mins">{MINS.map((m) => <button key={m} className={m === mins ? 'on' : ''} onClick={() => { play('ui_tap', 0.4); setMins(m); }}>{m} {t('min', '分钟')}</button>)}</div>
-      <div className="hs-reward"><span>⭐ +{homeXp(mins, s.xp)} {t('XP', '经验')}</span><small>{t('At home you only earn XP: no coins, no friendship.', '在家只加经验，不加金币和好感度。')}</small></div>
+      <div className="hs-chips mins">{MINS.map((m) => <button key={m} className={m === mins && !custom ? 'on' : ''} onClick={() => { play('ui_tap', 0.4); setCustom(false); setMins(m); }}>{m} {t('min', '分钟')}</button>)}
+        <span className={custom ? 'hs-step on' : 'hs-step'}><button onClick={() => step(-5)} aria-label={t('Less', '少一点')}>−</button><b onClick={() => { if (!custom) step(0); }}>{custom ? `${mins} ${t('min', '分钟')}` : t('Own time', '自定')}</b><button onClick={() => step(5)} aria-label={t('More', '多一点')}>+</button></span></div>
+      <div className="hs-reward"><span>⭐ +{homeXp(mins, s.xp)} {t('XP', '经验')} · 🐷 +{mins} {t('min', '分钟')}</span><small>{t('At home: XP and piggy-bank minutes (a blind pack every 60). Coins and friendship come from the office.', '在家：加经验，也攒存钱罐（每 60 分钟一个盲包）。金币和好感度在公司赚。')}</small></div>
       <div className="hs-btns"><button className="btn ghost" onClick={() => { play('ui_tap', 0.4); close(); }}>{t('Not now', '先不了')}</button>
-        <button className="btn primary" onClick={() => { const now = Date.now(); start({ key: k, what, mins, startedAt: now, endsAt: now + (mins * 60000) / (s.fast ? 60 : 1) }); }}>{t('Start', '开始')}</button></div>
+        <button className="btn primary" onClick={() => { const now = Date.now(); start({ key: k, what: doing, mins, startedAt: now, endsAt: now + (mins * 60000) / (s.fast ? 60 : 1) }); }}>{t('Start', '开始')}</button></div>
     </div>
   );
 }
@@ -112,5 +117,35 @@ export function SleepCard({ s, wake }: { s: Save; wake: (rested: boolean) => voi
         <small>{t('Close the game and come back in the morning, or get up now.', '可以关掉游戏，明早再回来；也可以现在起来。')}</small>
         <button className="btn ghost" onClick={() => wake(false)}>{t('Get up now', '现在起床')}</button></>}
     </div>
+  );
+}
+
+// ---- the workout calendar on the bedroom wall: a tick for every day you worked out. Counts only add up; a gap never
+// resets anything. Your own words for each workout are kept in the log below the month.
+export const workoutLog = (s: Save) => s.homeLog.filter((h) => h.key === 'workout' && h.worked >= 5);
+export const workoutDaysIn = (s: Save, y: number, m: number) => [...new Set(workoutLog(s).filter((h) => { const d = new Date(h.at); return d.getFullYear() === y && d.getMonth() === m; }).map((h) => new Date(h.at).getDate()))];
+export function CalendarCard({ s, close }: { s: Save; close: () => void }) {
+  const [off, setOff] = useState(0);
+  const now = new Date(), view = new Date(now.getFullYear(), now.getMonth() + off, 1), y = view.getFullYear(), m = view.getMonth();
+  const days = new Date(y, m + 1, 0).getDate(), first = (view.getDay() + 6) % 7, done = new Set(workoutDaysIn(s, y, m));
+  const log = workoutLog(s), mins = log.reduce((a, h) => a + h.worked, 0), allDays = new Set(log.map((h) => new Date(h.at).toDateString())).size;
+  const title = ZH ? `${y}年${m + 1}月` : view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const wk = ZH ? ['一', '二', '三', '四', '五', '六', '日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const isToday = (d: number) => off === 0 && d === now.getDate();
+  return (
+    <div className="home-shade" onClick={close}><div className="card cal-card" onClick={(e) => e.stopPropagation()}>
+      <div className="between"><div className="pix h1">{t('Workout calendar', '健身日历')}</div><button className="bb-x" onClick={() => { play('ui_tap', 0.4); close(); }} aria-label={t('Close', '关闭')}>✕</button></div>
+      <div className="sub">{t('A tick for every day you moved. It only adds up: a gap never resets anything.', '动过的日子打个勾。只算累计，中间断了也没关系。')}</div>
+      <div className="cal-nav"><button className="btn ghost small" onClick={() => { play('ui_tap', 0.4); setOff(off - 1); }}>←</button><b>{title}</b><button className="btn ghost small" disabled={off >= 0} onClick={() => { play('ui_tap', 0.4); setOff(off + 1); }}>→</button></div>
+      <div className="cal-grid">
+        {wk.map((w, i) => <span key={'w' + i} className="cal-wk">{w}</span>)}
+        {Array.from({ length: first }, (_, i) => <span key={'e' + i} />)}
+        {Array.from({ length: days }, (_, i) => i + 1).map((d) => <span key={d} className={`cal-day${done.has(d) ? ' done' : ''}${isToday(d) ? ' today' : ''}`}><small>{d}</small>{done.has(d) && <i>✓</i>}</span>)}
+      </div>
+      <div className="cal-sum"><span><b className="pix">{done.size}</b>{t(' days this month', ' 天 · 这个月')}</span><span><b className="pix">{allDays}</b>{t(' days in all', ' 天 · 一共')}</span><span><b className="pix">{mins}</b>{t(' min in all', ' 分钟 · 一共')}</span></div>
+      {log.length > 0
+        ? <div className="cal-log">{[...log].reverse().slice(0, 4).map((h) => <div key={h.at}><span>{new Date(h.at).toLocaleDateString(ZH ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' })}</span><b>{h.what}</b><em>{h.worked} {t('min', '分钟')}</em></div>)}</div>
+        : <div className="cal-empty">{t('Nothing yet. Work out on the yoga mat and the first tick appears here.', '还没有记录。去瑜伽垫上动一动，这里就会出现第一个勾。')}</div>}
+    </div></div>
   );
 }

@@ -65,7 +65,7 @@ export function Offer({ co, onDone }: { co: CompanyId; onDone: (name: string) =>
               <div className="ask">
                 <div className="ask-icon">✨</div>
                 <div className="pix ask-title">{t('Orientation is today!', '今天是入职培训！')}</div>
-                <div>{ZH ? `今天去${c.name}参加入职培训，明天正式上班。出门前，先挑好今天穿什么吧。` : `Orientation at ${c.name} is today, and your first workday is tomorrow. Before you head in, pick what you'll wear.`}</div>
+                <div>{ZH ? `今天去${c.name}参加入职培训，培训完就可以开始接单。出门前，先挑好今天穿什么吧。` : `Orientation at ${c.name} is today, and you can start taking orders as soon as it's done. Before you head in, pick what you'll wear.`}</div>
                 <button className="btn primary" onClick={() => { tap(); setStep('leaving'); setTimeout(() => onDone(name.trim()), 650); }}>{t('Choose my first-day look', '挑选第一天的造型')}</button>
               </div>
             </div>
@@ -185,15 +185,18 @@ function Intro({ co, done }: { co: CompanyId; done: () => void }) {
   const T = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms));
   const click = () => {
     if (stage === 'gate') {
-      preloadTear(); setStage('alarm'); const ring = alarmRing(3, 0.7, 0.28) * 1000 || 2900;
-      // slow and soft: a quiet beat after the alarm, the light comes up gently over the bedside table, the email
-      // stays up long enough to read, then a slow fade to black before the title
-      T(ring + 80, () => { setStage('slap'); alarmOff(); });
-      T(ring + 1700, () => setStage('beam'));                      // light fades in over ~3 s
-      T(ring + 5200, () => { setStage('notify'); phoneBuzz(); try { navigator.vibrate?.([40, 80, 40]); } catch { /* none */ } });
-      T(ring + 11000, () => setStage('dim'));                      // fades out over ~1.8 s
-      T(ring + 13300, () => setStage('title'));
-      T(ring + 16000, () => setGoReady(true));
+      // real time: the alarm only rings in the morning; any other time the phone just buzzes with the email
+      const morning = new Date().getHours() >= 5 && new Date().getHours() < 11;
+      preloadTear(); let b = 300;
+      if (morning) { setStage('alarm'); const ring = alarmRing(3, 0.7, 0.28) * 1000 || 2900; T(ring + 80, () => { setStage('slap'); alarmOff(); }); b = ring + 1700; }
+      else setStage('alarm');   // (silent: just the dark before the phone lights up)
+      // slow and soft: the light comes up gently over the bedside table, the email stays up long enough to read,
+      // then a slow fade to black before the title
+      T(b, () => setStage('beam'));                      // light fades in over ~3 s
+      T(b + 3500, () => { setStage('notify'); phoneBuzz(); try { navigator.vibrate?.([40, 80, 40]); } catch { /* none */ } });
+      T(b + 9300, () => setStage('dim'));                      // fades out over ~1.8 s
+      T(b + 11600, () => setStage('title'));
+      T(b + 14300, () => setGoReady(true));
     } else if (stage === 'title' && goReady) {
       setStage('lamp'); play('ui_tap', 0.7);
       T(1500, () => setStage('drop'));
@@ -216,7 +219,7 @@ function Intro({ co, done }: { co: CompanyId; done: () => void }) {
           <div className="op-glow" />
           <div className="op-phone">
             <div className={stage === 'notify' ? 'op-screen lit' : 'op-screen'}>
-              <div className="pix op-time">7:00</div><div className="op-date">{today()}</div>
+              <div className="pix op-time">{`${new Date().getHours()}:${String(new Date().getMinutes()).padStart(2, '0')}`}</div><div className="op-date">{today()}</div>
               {stage === 'notify' && (
                 <div className="op-note">
                   <img src={`${A}ob/logo_${co}.png`} alt="" />

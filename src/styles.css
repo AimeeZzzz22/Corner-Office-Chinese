@@ -2048,3 +2048,21 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .mg-result .mg-said { display: grid; gap: 4px; flex: 1; } .mg-result .pix { font-size: 24px; } .mg-result .reward { font-size: 22px; white-space: nowrap; }
 .mg-intro { width: 460px; padding: 22px 26px; display: grid; gap: 12px; justify-items: start; }
 .settings .sub-opt { padding-left: 22px; font-size: 13px; } .settings .sub-opt:has(input:disabled) { opacity: 0.5; }
+.home-sheet .hs-own { width: 100%; box-sizing: border-box; border: 2px solid #e3d6c6; border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 14px; background: #fff; }
+.home-sheet .hs-step { display: inline-flex; align-items: center; gap: 2px; border: 2px solid #e3d6c6; border-radius: 999px; padding: 2px 4px; background: #fffaf3; }
+.home-sheet .hs-step.on { border-color: #e8935f; background: #ffe9d9; }
+.home-sheet .hs-step button { border: 0; border-radius: 50%; background: none; font: inherit; font-size: 16px; width: 26px; cursor: pointer; padding: 0; }
+.home-sheet .hs-step b { font-size: 13px; min-width: 56px; text-align: center; white-space: nowrap; cursor: pointer; }
+/* the workout calendar on the bedroom wall */
+.cal-card { width: 430px; padding: 18px 22px 20px; display: grid; gap: 10px; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; } .cal-nav b { font-size: 16px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wk { text-align: center; font-size: 12px; color: var(--muted); font-weight: 700; }
+.cal-day { position: relative; height: 40px; border-radius: 8px; background: var(--soft); display: grid; place-items: center; }
+.cal-day small { position: absolute; left: 5px; top: 2px; font-size: 11px; color: var(--muted); }
+.cal-day i { font-style: normal; font-size: 20px; font-weight: 900; color: #3fa66b; transform: rotate(-8deg); }
+.cal-day.done { background: #e2f3e8; } .cal-day.today { outline: 2px solid var(--primary-d); }
+.cal-sum { display: flex; justify-content: space-between; gap: 8px; } .cal-sum span { font-size: 12px; color: var(--muted); white-space: nowrap; } .cal-sum b { font-size: 18px; color: var(--ink); margin-right: 3px; }
+.cal-log { display: grid; gap: 4px; } .cal-log div { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; font-size: 13px; background: var(--highlight); border-radius: 8px; padding: 5px 10px; }
+.cal-log span, .cal-log em { color: var(--muted); font-style: normal; white-space: nowrap; } .cal-log b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 8px; background: var(--soft); border-radius: 8px; }

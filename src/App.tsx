@@ -28,7 +28,7 @@ import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
 import PetCard from './PetCard';
 import { tierOf } from './pet';
-import { ACTS, ActSheet, FridgeCard, HomeTimer, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
+import { ACTS, ActSheet, CalendarCard, FridgeCard, HomeTimer, workoutDaysIn, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -113,11 +113,13 @@ export default function App() {
   const [meet, setMeet] = useState<ChatMsg | null>(null);
   const [meetWalk, setMeetWalk] = useState<ChatMsg | null>(null);   // walking over to the boss's office
   const [goBoss, setGoBoss] = useState<{ n: number; id: CoworkerId; via?: string } | null>(null);
-  // orientation ends once the first-day guide is over (the 1-minute practice order included): you go home, and day one
-  // starts the next morning
+  // orientation ends once the first-day guide is over (the 1-minute practice order included). Real time, no skipping:
+  // during office hours the rest of today is free work at the office; after hours you clock out and ride home.
+  // Either way today is day1 (orientation day): the work rules (clock-in, daily focus) start tomorrow.
   useEffect(() => {
     if (s.guide !== -1 || s.day1 || !s.lookDone || (s.phase !== 'desk' && s.phase !== 'free')) return;
-    const id = setTimeout(() => { setPcOpen(false); setMenu(null); setShop(null); setGoHomeFresh(true); setEvening(!officeOpen()); up({ phase: 'home' }); }, 700);
+    if (officeOpen() || TEST_ANYTIME) { up({ day1: new Date().toDateString() }); return; }
+    const id = setTimeout(() => { setPcOpen(false); setMenu(null); setShop(null); setGoHomeFresh(true); setEvening(true); up({ phase: 'home' }); }, 700);
     return () => clearTimeout(id);
   }, [s.guide, s.day1, s.phase]);
   const [loadPhase] = useState(s.phase);   // reloading while at home starts again at the morning alarm
@@ -125,6 +127,7 @@ export default function App() {
   // ---- real time: the office is open 8:00 to 17:00. Outside those hours you're at home (the flat), and at 17:00 you go home
   const [evening, setEvening] = useState(false);
   const [actOpen, setActOpen] = useState<HomeAct | null>(null);
+  const [calOpen, setCalOpen] = useState(false);   // the workout calendar on the bedroom wall
   const [homeToast, setHomeToast] = useState<string | null>(null);
   const homeSay = (m: string) => { setHomeToast(m); setTimeout(() => setHomeToast((x) => (x === m ? null : x)), 3600); };
   const settled = s.lookDone && s.guide < 0 && !!s.day1;
@@ -161,12 +164,13 @@ export default function App() {
     if (showerUntil && id === 'shower') return t('Showering…', '正在洗澡…');
     if (toiletUntil && id === 'toilet') return t('Busy…', '正在蹲坑…');
     switch (id) {
-      case 'desk': return [{ id: 'study', label: t('Learn something', '学点新东西') }, { id: 'read', label: t('Find a book to read', '找本书看') }];
+      case 'desk': return [{ id: 'study', label: t('Learn something', '学点新东西') }, { id: 'read', label: t('Find a book to read', '找本书看') }, { id: 'pc', label: t('Use the computer: shop and blind packs', '用电脑：网店和盲包') }];
       case 'sofaL': case 'sofaM': case 'sofaR': return [{ id: 'read', label: ACTS.read.title }];
       case 'beanbag': return t('A nice spot to do nothing for a bit.', '坐着发会儿呆，挺舒服的。');
       case 'bed': return nightNow() ? [{ id: 'sleep', label: t('Sleep now', '现在睡觉') }] : [{ id: 'nap', label: t('Lie down for a bit', '躺一会儿') }];
       case 'toilet': return [{ id: 'toilet', label: t('Use the toilet', '上个厕所') }];
       case 'mat': return [{ id: 'workout', label: ACTS.workout.title }];
+      case 'calendar': return [{ id: 'cal', label: t('Look at the calendar', '看看日历') }];
       case 'kitchen': return [{ id: 'cook', label: ACTS.cook.title }];
       case 'fridge': return [{ id: 'open', label: t('Open the fridge', '打开冰箱') }];
       case 'chairL': case 'chairR': {
@@ -193,6 +197,8 @@ export default function App() {
     const b = busy(); if (b) { homeSay(b); return; }
     if (isAct(a)) { setActOpen(a); return; }
     if (a === 'open') { setFridgeOpen(true); return; }
+    if (a === 'cal') { setCalOpen(true); return; }
+    if (a === 'pc') { setShop(piggyToday(s.blind).ready > 0 ? 'blind' : 'shop'); return; }
     if (a === 'meal' && s.meal) { setEating({ food: '🍲', until: Date.now() + 15000 }); up({ meal: null }); return; }
     if (a === 'snack' && s.snack) { const k2 = s.snack, tt = treatsToday(s.treats); setEating({ food: snackEmoji(k2), until: Date.now() + 12000 }); up({ snack: null, treats: { ...tt, have: tt.have.filter((x, i) => x !== k2 || tt.have.indexOf(k2) !== i) } }); return; }
     if (a === 'shower') { setTowel(false); setShowerUntil(Date.now() + 10000); return; }
@@ -205,8 +211,11 @@ export default function App() {
     const xp = finished ? homeXp(task.mins, s.xp) : Math.floor((homeXp(task.mins, s.xp) * worked) / task.mins);
     const g0 = gradeOf(s.xp), g1 = gradeOf(s.xp + xp);
     play(finished ? 'order_finished' : 'stopping_here', 0.5); if (g1 > g0) setTimeout(() => play('heart_level', 0.6), 900);
-    up({ ...(finished && task.key === 'cook' ? { meal: { what: task.what, at: Date.now() } } : {}), homeTask: null, xp: s.xp + xp, homeLog: [...s.homeLog, { at: Date.now(), key: task.key, what: task.what, mins: task.mins, worked, xp, finished }].slice(-200) });
-    homeSay(g1 > g0 ? (ZH ? `+${xp} 经验 · 升职啦！实习生${GRADE_NAME(g1)}` : `+${xp} XP · Promoted to Intern ${GRADE_NAME(g1)}!`) : ZH ? `+${xp} 经验` : `+${xp} XP`);
+    const blind = finished ? addMinutes(s.blind, task.mins) : s.blind, packs = blind.ready - piggyToday(s.blind).ready;
+    if (packs > 0) setTimeout(() => play('box_earned', 0.5), 700);
+    up({ ...(finished && task.key === 'cook' ? { meal: { what: task.what, at: Date.now() } } : {}), homeTask: null, xp: s.xp + xp, blind, homeLog: [...s.homeLog, { at: Date.now(), key: task.key, what: task.what, mins: task.mins, worked, xp, finished }].slice(-200) });
+    const got = g1 > g0 ? (ZH ? `+${xp} 经验 · 升职啦！实习生${GRADE_NAME(g1)}` : `+${xp} XP · Promoted to Intern ${GRADE_NAME(g1)}!`) : ZH ? `+${xp} 经验` : `+${xp} XP`;
+    homeSay(packs > 0 ? (ZH ? `${got} · 存钱罐满了，得到一个盲包！在书桌的电脑上拆` : `${got} · The piggy bank is full: a blind pack! Open it on the desk computer`) : finished ? (ZH ? `${got} · 存钱罐 +${task.mins} 分钟` : `${got} · Piggy bank +${task.mins} min`) : got);
   };
   // a new message from the boss pops up as a small toast in the office or at the desk
   const lastBoss = [...s.chat].reverse().find((m) => m.from !== 'me');
@@ -348,13 +357,14 @@ export default function App() {
       {inOffice && s.phase === 'free' && bdays.length > 0 && <div className="bday-ribbon">🎂 {ZH ? `今天是${bdays.map((id) => COWORKERS[id].name).join('和')}的生日！` : `Today is ${bdays.map((id) => COWORKERS[id].name).join(' and ')}'s birthday!`}<small>{t(' An order for them counts double for friendship.', ' 今天帮TA接单，友情加倍。')}</small></div>}
       {inOffice && <Office key={s.company} co={co} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', game: gameUnlocked(s), deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
       {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={!!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!toiletUntil || !!eating} menu={null}
-        extras={{ fridge: false, surprise: false, doing: s.homeTask && isAct(s.homeTask.key) && s.homeTask.key !== 'workout' ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null, think: toiletUntil ? THOUGHTS : null,
+        extras={{ fridge: false, surprise: false, workoutDays: workoutDaysIn(s, new Date().getFullYear(), new Date().getMonth()), monthDays: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate(), firstDow: (new Date(new Date().getFullYear(), new Date().getMonth(), 1).getDay() + 6) % 7, doing: s.homeTask && isAct(s.homeTask.key) && s.homeTask.key !== 'workout' ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null, think: toiletUntil ? THOUGHTS : null,
           pose: showerUntil ? SHOWER_POSE : toiletUntil ? TOILET_POSE : s.homeTask?.key === 'workout' ? WORKOUT_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet, petWear: s.petWear, petFollow: tierOf(s.petLove) >= 3, petBedside: tierOf(s.petLove) >= 4, petHeart, lamps: s.lamps, clothes: sheet }}
         onAct={onAct} actLabel={actButton} actMenu={actMenu} onTowelOff={() => setTowel(false)} onPet={() => { play('heart_pop', 0.4); setPetOpen(true); }} onPc={noop} editing={false} labels={null} onLabels={noop} playerSheet={showerUntil ? showerSheet : towel ? towelSheet : sheet} tour={null} onTourArrive={noop} clockScale={1} />}
       {s.phase === 'house' && petOpen && <div className="home-shade" onClick={() => setPetOpen(false)}><PetCard s={s} up={up} tap={() => play('ui_tap', 0.4)} close={() => setPetOpen(false)} heart={() => { play('heart_pop', 0.4); setPetHeart((n) => n + 1); }} /></div>}
       {s.phase === 'house' && fridgeOpen && <div className="home-shade" onClick={() => setFridgeOpen(false)}><FridgeCard s={s} close={() => setFridgeOpen(false)} take={(k) => { play('heart_pop', 0.4); up({ snack: k }); setFridgeOpen(false); homeSay(ZH ? `拿了${treat(k)?.name}，去小圆桌坐下慢慢享用吧。` : `Got the ${treat(k)?.name}. Sit at the table to eat it.`); }} /></div>}
       {s.phase === 'house' && s.sleep && <SleepCard s={s} wake={wake} />}
       {s.phase === 'house' && actOpen && isAct(actOpen) && <div className="home-shade" onClick={() => setActOpen(null)}><ActSheet k={actOpen} s={s} close={() => setActOpen(null)} start={(task) => { play('order_start', 0.5); setActOpen(null); up({ homeTask: task }); }} /></div>}
+      {s.phase === 'house' && calOpen && <CalendarCard s={s} close={() => setCalOpen(false)} />}
       {s.phase === 'house' && s.homeTask && <HomeTimer key={s.homeTask.startedAt} s={s} finish={finishHome} />}
       {s.phase === 'house' && homeToast && <div className="clock-toast">{homeToast}</div>}
       {(s.phase === 'work' || s.phase === 'timesup' || s.phase === 'result') && <WorkScene sheet={sheet} pet={petSprite(s.pet, s.petWear)} place={s.place} />}
@@ -560,7 +570,7 @@ export default function App() {
         up({ chat: [...s.chat.map((m) => (m.id === id ? { ...m, done: true } : m)), { id: now, from: 'me', at: now, text: o.answer }, { id: now + 1, from: b, at: now + 1, text: o.reply }, ...goalMsg], chatSeen: now + 2,
           goal: o.goal ? { key: o.goal, week: weekKey() } : s.goal, meets: (s.meets ?? 0) + 1, hearts: { ...s.hearts, [b]: s.hearts[b] + 2 },
           treats: { ...tt, have: tt.have.includes(o.treat) ? tt.have : [...tt.have, o.treat] } }); }} />}
-      {s.phase === 'home' && <GoHome key={evening ? 'eve' : 'first'} s={s} name={name} sheet={sheet} evening={evening} onHome={() => { setEvening(false); setGoHomeFresh(false); up({ phase: 'house', ...(s.day1 ? {} : { day1: new Date().toDateString() }) }); }} fresh={evening ? goHomeFresh : goHomeFresh || loadPhase !== 'home'} start={() => { setGoHomeFresh(false); setBackAt(undefined); setArrive(Date.now()); const d = new Date().toDateString(); up({ phase: 'free', day1: d, clock: rules.clockIn !== null ? { [d]: minsNow() } : {} }); }} />}
+      {s.phase === 'home' && <GoHome key={evening || !s.day1 ? 'eve' : 'first'} s={s} name={name} sheet={sheet} evening={evening || !s.day1} onHome={() => { setEvening(false); setGoHomeFresh(false); up({ phase: 'house', ...(s.day1 ? {} : { day1: new Date().toDateString() }) }); }} fresh={evening ? goHomeFresh : goHomeFresh || loadPhase !== 'home'} start={() => { setGoHomeFresh(false); setBackAt(undefined); setArrive(Date.now()); const d = new Date().toDateString(); up({ phase: 'free', day1: d, clock: rules.clockIn !== null ? { [d]: minsNow() } : {} }); }} />}
       {welcomeBack && (() => {
         const b = piggyToday(s.blind), pal = co.people.filter((p) => s.hearts[p] >= HEART_POINTS).sort((a, b2) => s.hearts[b2] - s.hearts[a])[0];
         const newMonth = new Date(away).getMonth() !== new Date().getMonth(), feat = featured();

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ZH, t } from './lang';
-import { COMPANIES, COWORKERS, Company, CoworkerId } from './data';
+import { COMPANIES, COWORKERS, Company, CoworkerId, officeOpen } from './data';
 import type { Save } from './state';
 import { play } from './sfx';
 
@@ -77,7 +77,7 @@ export const STEPS: GStep[] = [
   { id: 'back', at: 'any', text: () => t('Back to your desk', '回工位'), target: () => ({ sel: '.result-wrap .side .btn.primary' }), done: (c) => c.s.phase !== 'result', hide: (c) => c.s.phase !== 'result' },
   { id: 'mail', at: 'desk', text: () => t('You have mail! It comes to your computer', '有你的信！信都寄到电脑里'), target: (c) => (!c.pcOpen ? { sel: '.pc-hot', pop: false } : has('.mb-row.new') ? { sel: '.mb-row.new' } : { sel: '.dock-app[data-key="mail"]' }), done: (c) => c.mail || !c.s.notes.length, hide: (c) => c.s.phase === 'result' },
   { id: 'decor', at: 'desk', text: () => t('Drag things around your desk, or into the backpack', '拖动东西布置工位，或者收进背包'), target: () => ({ sel: '.desk-storage', pop: false }), ok: true, hide: (c) => c.mail },
-  { id: 'end', at: 'any', text: () => t("That's all of orientation! Time to clock out and head home", '入职培训全部完成！该下班回家啦'), target: () => null, ok: true, hide: (c) => c.mail, chain: GOAL },
+  { id: 'end', at: 'any', text: () => (officeOpen() ? t("That's all of orientation! The rest of today is your first workday: take an order whenever you're ready", '入职培训全部完成！今天剩下的时间就是你的第一个工作日，准备好了就去接单吧') : t("That's all of orientation! It's after hours, so time to clock out and head home", '入职培训全部完成！已经下班时间了，该回家啦')), target: () => null, ok: true, hide: (c) => c.mail, chain: GOAL },
 ];
 
 // ---- little tips that show up once, at the moment they matter (and only when the first-day guide is done)
