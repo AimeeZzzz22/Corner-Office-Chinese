@@ -2222,3 +2222,26 @@ button.mg2-pill { cursor: pointer; } button.mg2-pill:disabled { cursor: default;
 .slip .counts { font-size: 12px; font-weight: 700; color: var(--muted); }
 .thanks-line { display: flex; align-items: center; gap: 10px; background: var(--card); border: 2px solid var(--edge); border-radius: 12px; padding: 8px 12px; text-align: left; }
 .thanks-line > div { display: grid; gap: 2px; min-width: 0; } .thanks-line span { overflow-wrap: anywhere; }
+
+/* practice order: split screen, real life on the left, the office behind on the right */
+.split-real { position: absolute; left: 0; top: 0; bottom: 0; width: 420px; background: #fff7d6; border-right: 4px solid #3b2f2a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; z-index: 2; padding: 0 28px; box-sizing: border-box; text-align: center; }
+.split-tag { font-size: 14px; font-weight: 700; color: #6b5410; letter-spacing: .12em; }
+.split-tag.office { position: absolute; inset: 28px auto auto 640px; width: max-content; height: auto; z-index: 2; color: #fffaf0; background: rgba(43, 32, 28, .65); padding: 6px 14px; border-radius: 12px; }
+.split-doing { font-size: 30px; color: #6b5410; overflow-wrap: anywhere; max-width: 100%; }
+.split-desk { position: relative; width: 300px; height: 210px; }
+.split-desk i { position: absolute; border: 3px solid #3b2f2a; box-sizing: border-box; }
+.sd-top { left: 10px; right: 10px; bottom: 40px; height: 16px; background: #c99a6b; border-radius: 4px; }
+.sd-leg { bottom: 0; width: 14px; height: 44px; background: #a87a50; } .sd-leg.l { left: 34px; } .sd-leg.r { right: 34px; }
+.sd-paper { left: 44px; bottom: 53px; width: 80px; height: 54px; background: #fff; border-radius: 4px; transform: rotate(-4deg); }
+.sd-mug { left: 140px; bottom: 53px; width: 30px; height: 40px; background: #e8607a; border-radius: 4px 4px 8px 8px; }
+.sd-pole { right: 64px; bottom: 53px; width: 8px; height: 100px; background: #3b2f2a; }
+.sd-shade { right: 44px; bottom: 146px; width: 64px; height: 34px; background: #f2c14e; border-radius: 30px 30px 6px 6px; }
+.split-rule { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; color: var(--muted); }
+.split-rule b { font-size: 18px; color: var(--ink, #3b2f2a); }
+.reveal { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; text-align: left; }
+.reveal > div { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; min-width: 0; align-content: start; }
+.reveal small { font-size: 12px; font-weight: 700; } .reveal span { font-weight: 700; overflow-wrap: anywhere; }
+.rv-real { background: #fff7d6; border: 2px dashed #e8d48f; color: #6b5410; } .rv-real span { font-size: 19px; }
+.rv-work { background: var(--card); border: 2px solid var(--edge); } .rv-work small { color: var(--muted); } .rv-work span { font-size: 16px; }
+.rv-arrow { align-self: center; font-size: 22px; }
+.rv-rule { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }

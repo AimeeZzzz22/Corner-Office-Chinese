@@ -314,7 +314,7 @@ export default function App() {
     if ((wd === 0 || wd === 6) && !o.practice && (coins || xp)) { const c0 = coins, x0 = xp; coins = Math.round(coins * 1.5); xp = Math.round(xp * 1.5); bonus.push(ZH ? `周末加班 ×1.5：+${coins - c0} 金币，+${xp - x0} 经验` : `Weekend work ×1.5: +${coins - c0} coins, +${xp - x0} XP`); }
     const g0 = gradeOf(s.xp), g1 = gradeOf(s.xp + xp);
     if (g1 > g0) setTimeout(() => play('heart_level', 0.6), 1200);
-    const result: Result = { finished, coins, xp, promoted: g1 > g0 ? g1 : undefined, who: o.who, heartBefore: before, heartAfter: after, minutes: worked, bonus };
+    const result: Result = { finished, coins, xp, promoted: g1 > g0 ? g1 : undefined, who: o.who, heartBefore: before, heartAfter: after, minutes: worked, bonus, practice: !!o.practice };
     play(finished ? 'order_finished' : 'stopping_here'); if (finished && reward) setTimeout(() => play('coins_many', 0.5), 350);
     if (after > before) setTimeout(() => play(Math.floor(after / HEART_POINTS) > Math.floor(before / HEART_POINTS) ? 'heart_level' : 'heart_pop', 0.5), 800);
     const past = { at: Date.now(), mins: o.mins, worked, who: o.who, job: o.jobTitle, focus: o.focus, type: o.type, finished, coins, xp, steps: o.steps.length, stepsDone: o.steps.filter((x) => x.done).length };
@@ -492,8 +492,14 @@ export default function App() {
 
       {s.phase === 'work' && s.order && (
         <>
+          {s.order.practice && <>{/* the practice order teaches the one rule: one real minute is one minute at work */}
+            <div className="split-real"><span className="split-tag">{t('In real life', '现实里')}</span>
+              <div className="split-desk" aria-hidden="true"><i className="sd-top" /><i className="sd-leg l" /><i className="sd-leg r" /><i className="sd-paper" /><i className="sd-mug" /><i className="sd-pole" /><i className="sd-shade" /></div>
+              <span className="split-doing hand">{ZH ? `你在：${s.order.focus}` : `You: ${s.order.focus}`}</span></div>
+            <span className="split-tag office">{t('At work', '公司里')}</span></>}
           <div className="doodle"><span>{s.order.doing}</span></div>
-          <div className="card focus-card">
+          <div className={s.order.practice ? 'card focus-card split-timer' : 'card focus-card'}>
+            {s.order.practice && <div className="split-rule"><span>{t('1 real minute', '现实的 1 分钟')}</span><b>↓</b><span>{t('1 minute at work', '公司里的 1 分钟')}</span></div>}
             <div className="label real-tag">{t('In real life', '现实里')}</div><div className="big real-note hand">{s.order.focus}</div>
             <div className="fill-row time" style={{ ['--pct' as string]: `${Math.min(100, ((now - s.order.startedAt) / (s.order.endsAt - s.order.startedAt)) * 100)}%` }}><b className="pix">{mmss(left * (s.fast ? 60 : 1))}</b><span>{ZH ? `剩余 · 共 ${s.order.mins} 分钟` : `left of ${s.order.mins} min`}</span></div>
             {s.order.steps.length > 0 && (() => { const n = s.order.steps.length, d = s.order.steps.filter((x) => x.done).length; return (
@@ -530,6 +536,10 @@ export default function App() {
           <div className="sub">{(() => { const h = s.history[s.history.length - 1], r = s.result!, who = r.who ? COWORKERS[r.who].name : '', job = h?.job || ''; return r.finished
             ? (ZH ? `你在现实里专注了 ${r.minutes} 分钟${h?.focus ? `（${h.focus}）` : ''}。在公司里，这算作${who ? `帮${who}` : ''}完成了「${job || '一段工作'}」。` : `You focused for ${r.minutes} min in real life${h?.focus ? ` (${h.focus})` : ''}. At the company, that counts as ${job ? `“${job}”` : 'a stretch of work'}${who ? ` for ${who}` : ''}, done.`)
             : (ZH ? `你在现实里专注了 ${r.minutes} 分钟。在公司里，这张工作单先做到这里。` : `You focused for ${r.minutes} min in real life. At the company, the order stops here for now.`); })()}</div>
+          {s.result.practice && s.result.finished && (() => { const h = s.history[s.history.length - 1]; return <div className="reveal">
+            <div className="rv-real"><small>{t('Just now, in real life', '你刚才在现实里')}</small><span className="hand">{h?.focus || t('a small thing', '一件小事')}</span></div><b className="rv-arrow">→</b>
+            <div className="rv-work"><small>{t('At work, that minute counts as', '在公司里，这 1 分钟算作')}</small><span>{h?.job}</span></div>
+            <p className="rv-rule">{t('Every order works like this: the top says what it counts as at work; the sticky note says what you really do.', '以后每张工作单都是这样：上面写公司里算作什么，便签上写你现实里在做什么。')}</p></div>; })()}
           {s.result.finished && s.result.who && <div className="thanks-line"><Head id={s.result.who} size={34} /><div><b>{COWORKERS[s.result.who].name}</b><span>{THANKS[s.result.who]}</span></div></div>}
           {s.result.promoted && <div className="promo"><b className="pix">🎉 {ZH ? `升职啦！实习生${GRADE_NAME(s.result.promoted)}` : `Promoted! Intern ${GRADE_NAME(s.result.promoted)}`}</b><span>{ZH ? `加薪：以后每张工作单金币 +${s.result.promoted * RAISE * 100}%` : `A raise: +${s.result.promoted * RAISE * 100}% coins on every order from now on`}{s.result.promoted >= 2 ? t(', and +20% XP', '，经验也 +20%') : ''}</span></div>}
           <div className="gain"><div className="gain-chip coins"><Coin /><div><span className="pix">+{s.result.coins}</span><small>{t('coins', '金币')}</small></div></div><div className="gain-chip xpc"><i>⭐</i><div><span className="pix">+{s.result.xp}</span><small>{t('XP', '经验')}</small></div></div></div>
