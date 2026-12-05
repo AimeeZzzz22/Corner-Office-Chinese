@@ -58,7 +58,7 @@ const profCanvas = typeof document !== 'undefined' ? document.createElement('can
 const SET_SPOT: string[] = ['wall', 'pet', 'riser', 'mouse', 'monitor'];
 /** the pet's things beside the office desk: which is empty or needs cleaning */
 export type PetCorner = { clean: 'litter' | 'pad' | 'hay' | 'pond'; water: boolean; food: boolean; dirty: boolean };
-const CORNER = [952, 600];   // canvas px of the corner layer's top-left: the floor right of the desk, along the right wall (an 80x50 art px layer at 4x)
+const CORNER = [936, 592];   // canvas px of the corner layer's top-left: the floor right of the desk, along the right wall (an 80x50 art px layer at 4x)
 export const cornerOf = (pet: string, c: Parameters<typeof wanted>[0]): PetCorner => { const n = wanted(c); return { clean: cleanKind(pet), water: n.includes('water'), food: n.includes('food'), dirty: n.includes('clean') }; };
 function readProfile(pics: Pics, id: string) {
   const it = item(id); let im: HTMLImageElement | undefined, r: number[];

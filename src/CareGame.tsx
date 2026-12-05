@@ -23,7 +23,8 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
     : clean === 'pad' ? t('Tap the old pad to throw it away.', '点一下旧尿垫，扔进垃圾桶。')
     : clean === 'hay' ? t('Tap the old hay to throw it away.', '点一下旧干草，扔进垃圾桶。')
     : t('Tap each leaf to net it out.', '点一下落叶，用小网兜捞出来。'));
-  const lineRef = useRef(setLine); lineRef.current = setLine;
+  const [prog, setProg] = useState<[number, number] | null>(null);   // steps done / of, shown beside the title (not over the scene)
+  const lineRef = useRef(setLine); lineRef.current = setLine; const progRef = useRef(setProg); progRef.current = setProg;
   const doneRef = useRef(done); doneRef.current = done; const tapRef = useRef(tap); tapRef.current = tap;
   const input = useRef<{ down: boolean; x: number; y: number; taps: { x: number; y: number }[] }>({ down: false, x: 0, y: 0, taps: [] });
 
@@ -57,7 +58,7 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
     let level = 0, pouring = false;                                                       // water
     let shakes = 0, lastDir = 0, swingY = 0, bagPose = 0, bagT = 0, bagY = 0;            // food
     const clumps = [{ x: 35, on: true }, { x: 45, on: true }, { x: 55, on: true }];         // litter
-    const leaves = [{ x: 33, y: 45, c: 'c_leaf_o', on: true }, { x: 45, y: 47, c: 'c_leaf_b', on: true }, { x: 57, y: 44, c: 'c_leaf_g', on: true }];
+    const leaves = [{ x: 29, y: 45, c: 'c_leaf_o', on: true }, { x: 41, y: 47, c: 'c_leaf_b', on: true }, { x: 53, y: 44, c: 'c_leaf_g', on: true }];
     let binFull = 0, busy = false, step = 0, got = 0; const queued: { x: number; y: number }[] = [];
     const free = () => { busy = false; const q = queued.shift(); if (q) onTap(q.x, q.y); };
     const walkTo = (x: number) => { phase = 'walk'; ph = 0; to = x; };
@@ -80,8 +81,8 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
       } else if (clean === 'pond') {
         const l = leaves.find((q) => q.on && Math.abs(x - q.x - 2) < 7 && Math.abs(y - q.y) < 7) ?? leaves.find((q) => q.on); if (!l) return;
         l.on = false; busy = true; tapRef.current();
-        move('c_net', 22, 6, l.x - 3, l.y - 10, () => move('c_net_carry', l.x - 3, l.y - 10, 4, 22, () => { binFull = Math.min(3, binFull + 1); got++;
-          if (!leaves.some((q) => q.on)) { lineRef.current(t('The water is clear again!', '水清亮啦！')); sparkle(34, 45); sparkle(50, 44, 0.2); walkTo(48); } else free(); }), 0.3);
+        move('c_net', 32, 6, l.x - 3, l.y - 10, () => move('c_net_carry', l.x - 3, l.y - 10, 4, 22, () => { binFull = Math.min(3, binFull + 1); got++;
+          if (!leaves.some((q) => q.on)) { lineRef.current(t('The water is clear again!', '水清亮啦！')); sparkle(30, 45); sparkle(46, 44, 0.2); walkTo(44); } else free(); }), 0.3);
       } else {   // pad or hay: throw the old one away, then put the fresh one in
         if (step === 0) {
           step = 1; busy = true; tapRef.current();
@@ -89,14 +90,14 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
             lineRef.current(clean === 'pad' ? t('Now tap the new pad to lay it down.', '再点一下新尿垫，把它铺好。') : t('Now tap the fresh hay to put it in.', '再点一下新干草，放进窝里。')); free(); });
         } else if (step === 1) {
           step = 2; busy = true; tapRef.current();
-          move(clean === 'pad' ? 'c_pad_roll' : 'c_hay_bundle', 5, 16, 38, clean === 'pad' ? 47 : 38, () => { step = 3; got = 2;
+          move(clean === 'pad' ? 'c_pad_roll' : 'c_hay_bundle', clean === 'pad' ? 33 : 31, 16, 38, clean === 'pad' ? 47 : 38, () => { step = 3; got = 2;
             lineRef.current(clean === 'pad' ? t('Fresh and dry!', '干干爽爽！') : t('Soft new hay!', '软软的新干草！')); sparkle(36, 46); sparkle(56, 45, 0.2); walkTo(clean === 'pad' ? 44 : 46); }, 0.5);
         }
       }
     };
     const shake = () => {   // one shake of the food bag: a handful of kibble falls into the bowl
       if (shakes >= 3) return; shakes++; bagPose = 1; bagT = 0.22; tapRef.current();
-      for (let i = 0; i < 6; i++) kib.push({ x: 47 + Math.random() * 4, y: 27, vx: (Math.random() - 0.3) * 10, vy: -5 - Math.random() * 15 });
+      for (let i = 0; i < 6; i++) kib.push({ x: 44 + Math.random() * 4, y: 27, vx: (Math.random() - 0.3) * 10, vy: -5 - Math.random() * 15 });
       if (shakes >= 3) setTimeout(() => { if (phase === 'play') { lineRef.current(t('Full! Here it comes.', '装满啦，它凑过来吃了。')); walkTo(57); } }, 650);
     };
 
@@ -155,7 +156,10 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
       ctx.clearRect(0, 0, cv.width, cv.height);
       draw(`c_room_${room}`, 0, 0);
       const pulse = 0.55 + 0.45 * Math.sin(tt * 5);
-      const dots = (n: number, of: number, x: number) => { for (let i = 0; i < of; i++) draw(i < n ? 'c_dot1' : 'c_dot0', x + i * 6, 3); };
+      let shown = '';
+      const dots = (n: number, of: number) => { const k = `${n}/${of}`; if (k !== shown) { shown = k; progRef.current([n, of]); } };
+      // the thing to tap next: a soft ring round it that pulses (it never covers the thing itself)
+      const ring = (x: number, y: number, w: number, h: number) => alpha(pulse, () => { const c = '#fff1a0'; px(x - 2, y - 2, w + 4, 1, c); px(x - 2, y + h + 1, w + 4, 1, c); px(x - 2, y - 1, 1, h + 2, c); px(x + w + 1, y - 1, 1, h + 2, c); });
       if (kind === 'water' || kind === 'food') {
         draw('c_mat', 5, 47);   // one long mat; the bowls stand apart so it can reach each
         draw(`c_bowl_w${Math.min(6, Math.round((kind === 'water' ? level : 0.9) * 6))}`, 9, 44);
@@ -172,9 +176,9 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
         if (kind === 'food') {
           for (const k of kib) { px(k.x, k.y, 1, 1, '#c47c42'); px(k.x + 1, k.y, 1, 1, '#e2a866'); }
           if (phase === 'play') {
-            draw(bagPose === 1 ? 'c_bag_down' : bagPose === -1 ? 'c_bag_up' : 'c_bag', 40, 9 + bagY);
-            if (shakes < 3) alpha(pulse, () => { draw('c_up', 60, 10); draw('c_down', 60, 26); });
-            dots(shakes, 3, 43);
+            draw(bagPose === 1 ? 'c_bag_down' : bagPose === -1 ? 'c_bag_up' : 'c_bag', 36, 9 + bagY);
+            if (shakes < 3) alpha(pulse, () => { draw('c_up', 28, 10); draw('c_down', 28, 24); });
+            dots(shakes, 3);
           }
         }
         drawPet();
@@ -186,28 +190,28 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
         drawPet();
         const m = movers[0];
         if (m) { const [x, y] = at(m); draw(m.name, x, y); } else draw('c_scoop', 30, 8);
-        if (phase === 'play') { const c = clumps.find((q) => q.on); if (c && !busy) alpha(pulse, () => draw('c_hand', c.x - 4, 38)); dots(got, 3, 39); }
+        if (phase === 'play') { const c = clumps.find((q) => q.on); if (c && !busy) ring(c.x, 42, 4, 3); dots(got, 3); }
       }
       if (kind === 'clean' && clean === 'pond') {
-        draw('c_hook', 30, 6); draw(`c_bin${binFull}`, 1, 36);
-        draw(phase === 'play' ? 'c_pond_dirty' : 'c_pond_clean', 26, 42);
+        draw('c_hook', 40, 6); draw(`c_bin${binFull}`, 1, 36);
+        draw(phase === 'play' ? 'c_pond_dirty' : 'c_pond_clean', 22, 42);
         for (const l of leaves) if (l.on) draw(l.c, l.x, l.y);
         drawPet();
         const m = movers[0];
-        if (m) { const [x, y] = at(m); draw(m.name, x, y); } else draw('c_net', 22, 6);
-        if (phase === 'play') { const l = leaves.find((q) => q.on); if (l && !busy) alpha(pulse, () => draw('c_hand', l.x - 4, l.y - 3)); dots(got, 3, 39); }
+        if (m) { const [x, y] = at(m); draw(m.name, x, y); } else draw('c_net', 32, 6);
+        if (phase === 'play') { const l = leaves.find((q) => q.on); if (l && !busy) ring(l.x, l.y, 5, 3); dots(got, 3); }
       }
       if (kind === 'clean' && (clean === 'pad' || clean === 'hay')) {
-        draw('c_shelf', 2, 23); draw(`c_bin${binFull}`, 75, 36);
+        draw('c_shelf', 30, 23); draw(`c_bin${binFull}`, 75, 36);
         if (clean === 'hay') { draw('c_tray', 28, 43); if (step === 0) draw('c_hay_old', 30, 39); }
         else if (step === 0) draw('c_pad_old', 28, 47);
         if (step >= 3) draw(clean === 'pad' ? 'c_pad_new' : 'c_hay_new', clean === 'pad' ? 28 : 30, clean === 'pad' ? 47 : 39);
-        if (step <= 1 && !movers.some((q) => /roll|bundle/.test(q.name))) draw(clean === 'pad' ? 'c_pad_roll' : 'c_hay_bundle', 5, 16);
+        if (step <= 1 && !movers.some((q) => /roll|bundle/.test(q.name))) draw(clean === 'pad' ? 'c_pad_roll' : 'c_hay_bundle', clean === 'pad' ? 33 : 31, 16);
         drawPet();
         if (clean === 'hay' && step >= 3 && phase !== 'play') draw('c_hay_new', 30, 39);   // it burrows in: the hay covers its feet
         for (const m of movers) { const [x, y] = at(m); draw(m.name, x, y); }
-        if (phase === 'play' && !busy) alpha(pulse, () => step === 0 ? draw('c_hand', 40, 40) : draw('c_hand', 8, 18));
-        if (phase === 'play') dots(got, 2, 42);
+        if (phase === 'play' && !busy) { if (step === 0) clean === 'pad' ? ring(28, 47, 31, 7) : ring(30, 39, 32, 6); else clean === 'pad' ? ring(33, 16, 14, 8) : ring(31, 16, 17, 7); }
+        if (phase === 'play') dots(got, 2);
       }
       for (const d of drops) draw('c_drop', d.x, d.y);
       for (const p of pops) if (p.t >= 0 && p.t < 1.5) alpha(1 - p.t / 1.5, () => draw(p.name, p.x, p.y - p.t * 9));
@@ -222,7 +226,7 @@ export default function CareGame({ pet, wear, kind, place, done, cancel, tap }: 
   return (
     <div className="care-game card" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       <button className="pc-close" aria-label={t('Close', '关闭')} onClick={cancel}>✕</button>
-      <div className="cg-title">{title}</div>
+      <div className="cg-title">{title}{prog && <span className="cg-prog" aria-label={`${prog[0]}/${prog[1]}`}>{Array.from({ length: prog[1] }, (_, i) => <i key={i} className={i < prog[0] ? 'on' : ''} />)}</span>}</div>
       <canvas ref={ref} width={FW * K} height={FH * K} className="cg-canvas"
         onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); const p = where(e); Object.assign(input.current, { down: true, ...p }); input.current.taps.push(p); }}
         onPointerMove={(e) => { const p = where(e); input.current.x = p.x; input.current.y = p.y; }}
