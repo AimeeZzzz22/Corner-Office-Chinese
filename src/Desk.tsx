@@ -493,6 +493,8 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
     if (d > max) p = { x: K.x + (dx / d) * max, y: K.y + (dy / d) * max };
     target.current = p;
   };
+  // a tap anywhere on the box works too: the tail pulls itself out along the ribbon until the knot slips
+  const autoPull = () => { if (stageRef.current !== 'tied' || target.current) return; const dx = REST.x - K.x, dy = REST.y - K.y, d = Math.hypot(dx, dy) || 1; target.current = { x: K.x + (dx / d) * 170, y: K.y + (dy / d) * 170 }; };
   const untie = () => {
     if (stageRef.current !== 'tied') return;
     setStage('untie'); stageRef.current = 'untie'; play('ui_tap', 0.6);
@@ -509,7 +511,7 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
   const [, , bw, bh] = it.box, sc = Math.min(96 / bw, 110 / bh);
   return (
     <div className="gift-modal" onPointerMove={move} onPointerUp={() => { target.current = null; }} onPointerCancel={() => { target.current = null; }}>
-      <div className={`gift-big ${stage}`}>
+      <div className={`gift-big ${stage}`} onClick={autoPull}>
         <svg ref={svg} viewBox="0 0 300 300" className="gift-svg">
           <ellipse cx="150" cy="268" rx="96" ry="10" fill="rgba(0,0,0,.18)" />
           {/* a puff when the box vanishes */}
@@ -553,7 +555,7 @@ export function Unwrap({ id, done, close }: { id: string; done: (toDesk: boolean
           {stage === 'reveal' && <g className="gift-orbit">{[0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const a = (k / 8) * Math.PI * 2, rx = 92, ry = 78; return (
             <path key={k} className="spark" d={`M${150 + Math.cos(a) * rx} ${165 + Math.sin(a) * ry - 8} l3.5 7 l7 3.5 l-7 3.5 l-3.5 7 l-3.5 -7 l-7 -3.5 l7 -3.5 Z`} fill={k % 2 ? '#fff3b0' : '#ffffff'} style={{ animationDelay: `${k * 0.15}s` }} />); })}</g>}
         </svg>
-        {stage === 'tied' && <div className="gift-tip pix">{t('Pull the ribbon', '拉开丝带')} <span>↘</span></div>}
+        {stage === 'tied' && <button className="gift-tip pix" onClick={autoPull}>{t('Pull the ribbon, or tap', '拉开丝带，或点一下')} <span>↘</span></button>}
         {stage === 'reveal' && (
           <div className="card gift-reveal">
             <div className="pix h1">{it.name}</div>

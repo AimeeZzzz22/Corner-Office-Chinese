@@ -1,4 +1,4 @@
-import { fmtClock, rulesOf, ruled } from './work';
+import { fmtClock, rulesOf, ruled, inToday, weekendCrew } from './work';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { COMPANIES, COWORKERS, CoworkerId, HEART_POINTS, TaskType, TYPE_LABEL } from './data';
 import { STORY, STORY_AT, beatAt } from './stories';
@@ -60,14 +60,14 @@ export function AvatarStack({ s }: { s: Save }) {
     window.addEventListener('pointerdown', away, true); return () => window.removeEventListener('pointerdown', away, true);
   }, [open]);
   const clock = useClock(s.fast ? 60 : 1, 5000);
-  const ids = people(s.company), n = ids.length, few = n > 4 ? 3 : n;
+  const crew = inToday(s), ids = people(s.company).filter((p) => crew.includes(p)), n = ids.length, few = n > 4 ? 3 : n;
   const S = 40, closedStep = 27, openStep = 74;
   const PAD = 16;  // names are wider than the heads: leave room for them on both sides when open
-  const w = open ? n * openStep - (openStep - S) + PAD * 2 : (few - 1) * closedStep + S + (n > 4 ? closedStep : 0);
+  const w = !n ? 0 : open ? n * openStep - (openStep - S) + PAD * 2 : (few - 1) * closedStep + S + (n > 4 ? closedStep : 0);
   return (
     <button ref={me} className={`card avatar-stack${open ? ' open' : ''}`} onClick={() => { tap(); if (!open) gEmit('stack-open'); setOpen(!open); }} aria-label={tr("Who's in the office", '谁在办公室')}>
-      <span className="as-label">{open ? tr('Your team', '你的团队') : tr('In the office', '在办公室')}</span>
-      <span className="as-row" style={{ width: w, height: open ? S + 34 : S }}>
+      <span className="as-label">{open ? tr('Your team', '你的团队') : weekendCrew(s.company) && s.guide < 0 ? (n ? tr('Weekend overtime', '周末加班') : tr('Nobody in today', '今天没人加班')) : tr('In the office', '在办公室')}</span>
+      <span className="as-row" style={{ width: w, height: !n ? 0 : open ? S + 34 : S }}>
         {ids.map((id, i) => {
           const st = statusOf(id, clock), shown = open || i < few;
           const delay = open ? i * 40 : (n - 1 - i) * 40;

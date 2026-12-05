@@ -1,4 +1,5 @@
-import { COMPANIES, CoworkerId, CompanyId } from './data';
+import { COMPANIES, COWORKERS, CoworkerId, CompanyId } from './data';
+import { BIRTHDAY, isBirthday } from './holidays';
 import { Save } from './state';
 import { ZH, t } from './lang';
 import { GOAL_LINE, goalMet } from './meetScript';
@@ -94,3 +95,28 @@ export const unreadChat = (s: Save) => s.chat.filter((m) => m.from !== 'me' && m
 export const bossOf = (s: Save) => rulesOf(s).boss;
 export const companyBoss = (c: CompanyId) => WORK[c].boss;
 export const COMPANY_OF = (s: Save) => COMPANIES[s.company];
+
+// ---- who comes in at the weekend: nobody has to, so on Saturdays and Sundays the office holds 0, 1 or 2 coworkers
+// doing a bit of overtime (30% nobody, 45% one person, 25% two). It's worked out from the date and the company, so
+// the same people are there all day and after a reload. Some are likelier than others (it fits who they are), nobody
+// works on their own birthday, and the office pet lives there, so it is always around. On weekdays everyone is in.
+const OVERTIME: Record<CoworkerId, number> = {
+  margaux: 3, priya: 1, theo: 2, camille: 2, jonah: 2, odette: 1,   // Margaux checks proofs; Priya is learning to rest
+  rio: 3, sam: 3, ada: 2, kofi: 2, mei: 1, bean: 0,                 // Rio has ideas; Sam likes the quiet office
+};
+const seeded = (key: string) => { let h = 2166136261; for (const ch of key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; };
+export const weekendCrew = (co: CompanyId, d = new Date()): CoworkerId[] | null => {
+  if (isWorkday(d)) return null;
+  const all = COMPANIES[co].people, pets = all.filter((p) => COWORKERS[p].pet);
+  const pool = all.filter((p) => !COWORKERS[p].pet && OVERTIME[p] > 0 && !isBirthday(BIRTHDAY[p], d));
+  const rnd = seeded(`${co}|${d.toDateString()}`), r = rnd(), n = Math.min(pool.length, r < 0.3 ? 0 : r < 0.75 ? 1 : 2);
+  const picked: CoworkerId[] = [];
+  while (picked.length < n) {
+    const left = pool.filter((p) => !picked.includes(p)), total = left.reduce((a, p) => a + OVERTIME[p], 0);
+    let x = rnd() * total; const who = left.find((p) => (x -= OVERTIME[p]) < 0) ?? left[left.length - 1]; picked.push(who);
+  }
+  return [...all.filter((p) => picked.includes(p)), ...pets];   // keep the company's own order so seats stay the same
+};
+// the people in the office right now (onboarding always gets the full team, whatever the day)
+export const inToday = (s: { company: CompanyId; guide: number; lookDone: boolean }, d = new Date()): CoworkerId[] =>
+  (s.lookDone && s.guide < 0 ? weekendCrew(s.company, d) : null) ?? COMPANIES[s.company].people;

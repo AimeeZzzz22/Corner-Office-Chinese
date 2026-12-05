@@ -23,10 +23,11 @@ import { Unwrap } from './Desk';
 import { SLOTS, STARTER, bbId, deskable, freeSlot, item as deskItem, WEARABLE, petSprite } from './deskSlots';
 import type { Tile } from './Office';
 import { Coach, GCtx, STEPS, TIPS, gEmit } from './Guide';
-import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, ruled, unreadChat, weekReview, QUICK_LATE, bossLine } from './work';
+import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, ruled, unreadChat, weekReview, QUICK_LATE, bossLine, inToday } from './work';
 import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
 import { THANKS } from './stories';
+import { DailyAsk, FeedbackBox, VERSION, askTonight, copySave } from './Feedback';
 import PetCard from './PetCard';
 import { tierOf } from './pet';
 import { ACTS, ActSheet, CalendarCard, FridgeCard, HomeTimer, workoutDaysIn, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
@@ -96,6 +97,8 @@ export default function App() {
   const [decoPreview, setDecoPreview] = useState<Holiday | null | undefined>(undefined);   // test: show a holiday's decorations now
   const deco = decoPreview === undefined ? holidayOn() : decoPreview;
   const bdays = birthdayToday(COMPANIES[s.company].people);
+  const crew = inToday(s);
+  const [fbOpen, setFbOpen] = useState(false); const [saveCopied, setSaveCopied] = useState<'' | 'ok' | 'fail'>('');   // weekends: 0–2 coworkers doing overtime
   // welcome back: after 6 hours or more away, a little card of what happened meanwhile (only good news, never a penalty)
   const [away] = useState(() => (s.lookDone && s.guide < 0 && ['free', 'desk'].includes(s.phase) && Date.now() - s.lastSeen > 6 * 36e5 ? s.lastSeen : 0));
   const [welcomeBack, setWelcomeBack] = useState(!!away);
@@ -363,7 +366,7 @@ export default function App() {
   return (
     <div className={`stage co-${s.company}`} ref={stage}>
       {inOffice && s.phase === 'free' && bdays.length > 0 && <div className="bday-ribbon">🎂 {ZH ? `今天是${bdays.map((id) => COWORKERS[id].name).join('和')}的生日！` : `Today is ${bdays.map((id) => COWORKERS[id].name).join(' and ')}'s birthday!`}<small>{t(' An order for them counts double for friendship.', ' 今天帮TA接单，友情加倍。')}</small></div>}
-      {inOffice && <Office key={s.company} co={co} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', game: gameUnlocked(s), deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
+      {inOffice && <Office key={`${s.company}|${crew.join(',')}`} co={crew.length === co.people.length ? co : { ...co, people: crew }} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', game: gameUnlocked(s), deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
       {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={seated || !!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!toiletUntil || !!eating} menu={null}
         extras={{ fridge: false, surprise: false, workoutDays: workoutDaysIn(s, new Date().getFullYear(), new Date().getMonth()), monthDays: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate(), firstDow: (new Date(new Date().getFullYear(), new Date().getMonth(), 1).getDay() + 6) % 7, doing: s.homeTask && isAct(s.homeTask.key) && s.homeTask.key !== 'workout' ? ACTS[s.homeTask.key].emoji : eating ? '😋' : null, think: toiletUntil ? THOUGHTS : null,
           pose: showerUntil ? SHOWER_POSE : toiletUntil ? TOILET_POSE : s.homeTask?.key === 'workout' ? WORKOUT_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet, petWear: s.petWear, petFollow: tierOf(s.petLove) >= 3, petBedside: tierOf(s.petLove) >= 4, petHeart, lamps: s.lamps, clothes: sheet }}
@@ -399,7 +402,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {!onboarding && !editing && <button className="btn ghost settings-btn" onClick={() => { tap(); setSettings(!settings); }}>{t('Settings', '设置')}</button>}
+      {!onboarding && !editing && <button className="btn ghost settings-btn" onClick={() => { tap(); setSaveCopied(''); setSettings(!settings); }}>{t('Settings', '设置')}</button>}
       {settings && (
         <div className="card settings">
           {DEV && <label><input type="checkbox" checked={s.fast} disabled={s.phase === 'work'} onChange={(e) => up({ fast: e.target.checked })} /> {t('Fast demo time (1 minute = 1 second)', '快速演示时间（1 分钟 = 1 秒）')}</label>}
@@ -408,6 +411,11 @@ export default function App() {
           <label className="music-row"><input type="checkbox" checked={s.music} onChange={(e) => up({ music: e.target.checked })} /> {t('Music', '背景音乐')}
             <input type="range" min={0} max={1} step={0.05} value={s.musicVol} disabled={!s.music} onChange={(e) => up({ musicVol: +e.target.value })} aria-label={t('Music volume', '音乐音量')} /></label>
           {(s.phase === 'free' || s.phase === 'desk') && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ guide: 0, tipsSeen: [] }); }}>{t('Replay the first-day guide', '重看新手引导')}</button>}
+          <div className="set-h">{t('Demo test', '测试版')}</div>
+          <button className="btn ghost" onClick={() => { tap(); setSettings(false); setFbOpen(true); }}>{t('Send feedback', '反馈 / 报告问题')}</button>
+          <button className="btn ghost" onClick={async () => { tap(); setSaveCopied((await copySave(s)) ? 'ok' : 'fail'); }}>{t('Copy my save (for bug reports)', '复制存档（报告 bug 时用）')}</button>
+          {saveCopied && <div className="set-note">{saveCopied === 'ok' ? t('Copied. Paste it into your message along with the bug.', '已复制，和 bug 描述一起发过去就好。') : t("Couldn't copy here. Try another browser.", '这里没法复制，换个浏览器试试。')}</div>}
+          <div className="set-ver">{VERSION}</div>
           {DEV && <>
           <div className="set-h">{t('Test tools', '测试工具')}</div>
           {s.phase === 'free' && <button className="btn ghost" onClick={() => { tap(); setEditing(true); setSettings(false); setMenu(null); }}>{t('Edit walk labels', '编辑行走标记')}</button>}
@@ -614,6 +622,8 @@ export default function App() {
           <div className="wb-list">{rows.map(([ic, tx], i) => <div key={i} style={{ ['--d' as string]: `${0.2 + i * 0.12}s` }}><i>{ic}</i><span>{tx}</span></div>)}</div>
           <button className="btn primary" onClick={() => { tap(); setWelcomeBack(false); }}>{t("Let's go", '开始吧')}</button>
         </div></div>; })()}
+      {fbOpen && <FeedbackBox s={s} close={() => setFbOpen(false)} />}
+      {askTonight(s) && !seated && !actOpen && !s.homeTask && !s.sleep && !fbOpen && !settings && <DailyAsk s={s} answer={(a, note) => up({ checkins: [...s.checkins, { day: new Date().toDateString(), a, note }].slice(-60) })} />}
       {week && <WeekJournal s={s} name={name} start={week.start} sample={week.sample} close={() => setWeek(null)} />}
     </div>
   );
