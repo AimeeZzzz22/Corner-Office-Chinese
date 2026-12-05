@@ -69,6 +69,8 @@ export default function App() {
   const weekOpen = s.started <= Date.now() - WEEK_MS;   // "my week" unlocks after the first 7 days of play
   const weekLeft = Math.max(1, Math.ceil((s.started + WEEK_MS - Date.now()) / 864e5));
   const [tray, setTray] = useState(false);       // the result screen's peek tray
+  // a save that ended up in the tray or the focus form without a picked order (an old save, a reload at the wrong moment) goes back to the office instead of crashing
+  useEffect(() => { if ((s.phase === 'tray' || s.phase === 'focus') && !s.picked) setS((o) => ({ ...o, phase: o.order ? 'work' : 'free' })); }, [s.phase, s.picked]);
   // payday: from Friday on, an envelope with a little extra (10% of the week's coins) arrives once a week
   const payday = (force = false) => setS((o) => {
     const wk = weekKey(), day = new Date().getDay();
@@ -487,7 +489,7 @@ export default function App() {
       )}
 
       {pcOpen && s.phase === 'desk' && <Computer s={s} name={name} practice={s.guide >= 0 && s.guide <= STEPS.findIndex((x) => x.id === 'practice')} openShop={(t) => { setShop(t); }} openMail={(note, opened) => { if (note.kind === 'recap') { if (!opened) up({ notes: s.notes.filter((x) => x.id !== note.id), mailbox: [note, ...s.mailbox].slice(0, 40) }); setWeek({ start: new Date(note.week).getTime() }); } else setMail({ note, opened }); }} close={() => setPcOpen(false)} take={(p) => { setPcOpen(false); setFromDesk(true); up({ phase: 'focus', picked: p }); }} upChat={up} openMeet={(m) => { setPcOpen(false); setBackAt([...co.pc.stand] as Tile); up({ phase: 'free' }); setMeetWalk(m); setGoBoss({ n: Date.now(), id: rules.boss, via: rules.boss === 'rio' ? 'kitchen' : undefined }); }} />}
-      {s.phase === 'tray' && <Tray s={s} name={name} pick={(p) => { tap(); up({ picked: p }); }} back={() => { tap(); up({ phase: 'free' }); }} next={() => { tap(); up({ phase: 'focus' }); }} />}
+      {s.phase === 'tray' && s.picked && <Tray s={s} name={name} pick={(p) => { tap(); up({ picked: p }); }} back={() => { tap(); up({ phase: 'free' }); }} next={() => { tap(); up({ phase: 'focus' }); }} />}
       {s.phase === 'focus' && s.picked && <Focus s={s} name={name} back={() => { tap(); if (fromDesk) { setPcOpen(true); up({ phase: 'desk' }); } else up({ phase: 'tray' }); }} start={start} />}
 
       {s.phase === 'work' && s.order && (

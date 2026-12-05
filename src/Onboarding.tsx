@@ -376,7 +376,7 @@ export function Booth({ s, parts, up, done, first }: { s: Save; parts: Parts | n
           <button className="btn ghost" onClick={() => { tap(); setTab(TABS[Math.max(0, idx - 1)]); }} disabled={tab === 'Skin'}>{t('← Previous', '← 上一步')}</button>
           {petTab ? <button className={bdayOk ? 'btn primary pulse' : 'btn primary'} disabled={!bdayOk || (first && !chosen.has('Pet & birthday'))} onClick={() => { play('order_start', 0.5); done(); }}>{first ? t("I'm ready for orientation", '准备好去入职培训啦') : t('Take my badge photo', '去拍工牌照')}</button>
             : chosen.has(tab) || tab === 'Extras' ? <button className="btn primary pulse" onClick={goNext}>{t('Next: ', '下一步：')}{TAB_LABEL[nextTab]} →</button>
-            : <span className="sub hint">{HINT[tab]} to continue</span>}
+            : <span className="sub hint">{ZH ? `${HINT[tab]}，再继续` : `${HINT[tab]} to continue`}</span>}
         </div>
       </div>
     </div>
