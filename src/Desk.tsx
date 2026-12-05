@@ -103,16 +103,16 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     // drawn back to front; the top shelf is all behind the monitor, and what's stuck on the monitor goes right after it
     .map((e) => ({ ...e, z: e.kind === 'monitor' ? 388.5 : e.kind === 'upper' ? Math.min(e.at[1], 388) : e.at[1] })).sort((a, b) => a.z - b.z);
   // the monitor stands in the desk's corner: things on the top shelf behind it are drawn first, then it goes over them
-  let monDone = false; const mon = () => { if (monDone) return; monDone = true; if (home) { if (pics.laptop.complete) x.drawImage(pics.laptop, 492, 240);
+  let monDone = false; const mon = () => { if (monDone) return; monDone = true; if (home) { if (pics.laptop.complete) x.drawImage(pics.laptop, 552, 256);
     // the laptop's screen breathes a soft light while it can be clicked: drawn here, under the character's head
     if (opts.pcGlow) { x.save(); const a = 0.35 + 0.35 * Math.sin(t * 2.8) ** 2; x.strokeStyle = `rgba(170,220,255,${a})`; x.lineWidth = 6; x.shadowColor = 'rgba(150,210,255,0.9)'; x.shadowBlur = 18;
-      x.beginPath(); x.roundRect(510, 238, 264, 192, 10); x.stroke(); x.restore(); }
+      x.beginPath(); x.roundRect(566, 250, 152, 112, 8); x.stroke(); x.restore(); }
     return; } x.save(); x.globalAlpha = 1; x.filter = 'none';
     if (rz) { const it = item(rz.id), tu = tuneOf(rz.id, 'riser'), [ax, ay] = drawAt(rz.id, 'riser'), bw = it.box[2] * tu.k, bh = it.box[3] * tu.k;   // the riser, then the monitor on it
       if (it.src && pics.atlas.complete) { if (tu.flip) { x.translate(ax * 2, 0); x.scale(-1, 1); } x.globalAlpha = opts.lifted === rz.id ? 0.25 : 1; x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], ax - bw / 2, ay - bh, bw, bh); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; } }
     if (pics.mon.complete) x.drawImage(pics.mon, 584, 292 - (rz && opts.lifted !== rz.id ? rz.lift : 0)); x.restore(); };
   for (const { it, at, lean, tu, right, ghost, z } of on) {
-    if (z > (home ? 440 : 388)) mon();
+    if (z > 388) mon();
     const [bx, by] = it.box, bw = Math.round(it.box[2] * tu.k), bh = Math.round(it.box[3] * tu.k);
     // turned the other way: mirror it about its own middle
     if (tu.flip) { x.save(); x.translate(at[0] * 2, 0); x.scale(-1, 1); }
@@ -182,11 +182,11 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   const used = new Set(Object.values(place).filter(Boolean));
   const free = ['desk-l2', 'desk-r2', 'desk-l1', 'desk-r3', 'desk-l3', 'desk-r1'].filter((id) => !used.has(id));
   (opts.treats ?? []).slice(-2).forEach((k, i) => { const im = pics.treats[k], sl = free[i]; if (!im?.complete || !sl) return; const [ax, ay] = slot(sl).at; x.drawImage(im, ax - im.width * 2, ay - im.height * 4, im.width * 4, im.height * 4); });
-  if (pics.pet.complete) x.drawImage(pics.pet, (Math.floor(t * 2) % 2) * 16, 0, 16, 20, home ? 1072 : 116 * 4, home ? 448 : 167 * 4, 64, 80);   // at home it sits on the right of the desk
+  if (pics.pet.complete) x.drawImage(pics.pet, (Math.floor(t * 2) % 2) * 16, 0, 16, 20, home ? 940 : 116 * 4, home ? 478 : 167 * 4, 64, 80);   // at home it sits on the end of the desk
   // the character from behind, sitting in the chair: drawn a bit bigger, and only the head and shoulders show above the
   // chair back (the rest of the body is left out, so no legs poke out under or beside the chair)
   // (at home the camera is closer, so the character is drawn bigger)
-  const ck = home ? 8 : CHAR_K, ctop = home ? 350 : CHAR_TOP;
+  const ck = home ? 7 : CHAR_K, ctop = home ? 359 : CHAR_TOP;
   if (sheet) x.drawImage(sheet, (DIR_COL.back + (opts.walk ? Math.floor(t * 4) % 6 : 0)) * 16, CHAR_ROW0, 16, CHAR_ROWS, 640 - 8 * ck, ctop, 16 * ck, CHAR_ROWS * ck);
   const fr = home ? pics.hfront : pics.front; if (fr.complete) x.drawImage(fr, 0, 0);
 }
@@ -340,11 +340,11 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
             <span className="desk-plant-tip">{ZH ? `你的绿植 · 一起专注了 ${s.plantDays} 天` : `Your plant · ${s.plantDays} focus day${s.plantDays === 1 ? '' : 's'} together`}<br /><small>{next ? (ZH ? `再专注 ${next - s.plantDays} 天，它会再长大一点` : `${next - s.plantDays} more day${next - s.plantDays > 1 ? 's' : ''} and it grows again`) : t('In full bloom. Thank you for looking after it.', '开花啦。谢谢你一直照顾它。')}</small></span>
           </div>); })()}
         {/* your pet: tap it for its card (affection and today's care) */}
-        {mode === 'desk' && <button className="pet-hot" style={{ ...(home ? pct(1104, 530) : pct(496, 750)), width: `${(70 / W) * 100}%`, height: `${(86 / H) * 100}%` }}
+        {mode === 'desk' && <button className="pet-hot" style={{ ...(home ? pct(972, 560) : pct(496, 750)), width: `${(70 / W) * 100}%`, height: `${(86 / H) * 100}%` }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); setPetOpen(true); }} aria-label={t('Your pet', '你的宠物')} />}
-        {hearts > 0 && <span key={hearts} className="pet-hearts" style={home ? pct(1104, 444) : pct(496, 662)}><i>❤️</i><i>❤️</i><i>❤️</i></span>}
+        {hearts > 0 && <span key={hearts} className="pet-hearts" style={home ? pct(972, 474) : pct(496, 662)}><i>❤️</i><i>❤️</i><i>❤️</i></span>}
         {/* your computer: click it to use it */}
-        {mode === 'desk' && home && <button className="pc-hot quiet" style={{ ...pct(512, 240), width: `${(260 / W) * 100}%`, height: `${(110 / H) * 100}%` }}
+        {mode === 'desk' && home && <button className="pc-hot quiet" style={{ ...pct(572, 256), width: `${(140 / W) * 100}%`, height: `${(100 / H) * 100}%` }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Computer', '电脑')}</span></button>}
         {mode === 'desk' && !home && <button className="pc-hot" style={{ ...pct(585, 288 - (riserLift(place)?.lift ?? 0)), width: `${(110 / W) * 100}%`, height: `${(98 / H) * 100}%` }}
           onPointerDown={(e) => { e.stopPropagation(); const [dx, dy] = toDesk(e.clientX, e.clientY), h = hitItem(dx, dy); if (h && slot(h.sl).kind === 'monitor') { stuckRef.current = true; down(e); } else stuckRef.current = false; }} onClick={() => { if (stuckRef.current) return; tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Tasklet', '任务夹')}</span>{(() => { const c = s.chat.filter((m) => m.from !== 'me' && m.id > s.chatSeen).length, n = s.notes.length + c; return n > 0 && <i className="pc-mailflag"><b>{c ? '💬' : '✉'}</b>{n}</i>; })()}</button>}

@@ -52,13 +52,14 @@ const OFFICE_SLOTS: Slot[] = [
   { id: 'wall-l2', kind: 'wall', at: [150, 452], lean: -1 },
   { id: 'wall-r2', kind: 'wall', at: [1130, 452], lean: 1 },
 ];
-// the home desk (public/assets/ob/home, drawn by tools/draw_home_desk.py): seen straight on, under the bedroom window.
-// Things stand freely on the desk, the windowsill (kind 'upper') and two wall shelves; pictures hang under the shelves;
-// toys go beside the pet, who sits on the right of the desk. No monitor, riser or mouse here: the laptop is part of it.
+// the home desk (public/assets/ob/home, drawn by tools/draw_home_corner.py): a corner of the bedroom at the same angle
+// as the office desk, so things look the same on both. Things stand freely on the desk, the windowsill (kind 'upper',
+// right wall) and the shelf over the pinboard (left wall); pictures go on the pinboard and beyond the window; the pet sits on the end of the
+// desk, its toys beside it. No monitor, riser or mouse here: the laptop is part of the picture.
 const HOME_SLOTS: Slot[] = [
-  { id: 'pet-l1', kind: 'pet', at: [1030, 528] },
-  { id: 'wall-l1', kind: 'wall', at: [188, 392], lean: -1 },
-  { id: 'wall-r1', kind: 'wall', at: [1092, 392], lean: 1 },
+  { id: 'pet-l1', kind: 'pet', at: [892, 518] },
+  { id: 'wall-l1', kind: 'wall', at: [376, 424], lean: -1 },
+  { id: 'wall-r1', kind: 'wall', at: [1088, 524], lean: 1 },
 ];
 export type Scene = 'office' | 'home';
 export const HOME_KINDS: SlotKind[] = ['desk', 'upper', 'shelf', 'wall', 'pet'];
@@ -72,7 +73,7 @@ export function setScene(sc: Scene) {
   scene = sc; SLOTS.splice(0, SLOTS.length, ...(sc === 'home' ? HOME_SLOTS : OFFICE_SLOTS)); surf = surfs[sc] ?? null;
 }
 /** can this thing go anywhere on the home desk? (a riser or the keycap can't) */
-export const HOME_LAMP_SPOT = 'desk-l@178,516';
+export const HOME_LAMP_SPOT = 'desk-l@404,510';
 export const homeable = (id: string) => item(id).fits.some((k) => HOME_KINDS.includes(k));
 
 export interface DeskItem {
@@ -171,7 +172,7 @@ export const getProfile = (id: string) => PROFILE.get(id);
  *  In a free spot ('desk-l@x,y') x,y is the visible bottom itself, so the slot-era nudges (dx, dy) don't apply. */
 export function foot(itemId: string, sl: string) {
   const tu = tuneOf(itemId, sl), at = slot(sl).at, [, , bw, bh] = item(itemId).box, free = isFree(sl);
-  const w = bw * tu.k, h = bh * tu.k, slope = scene === 'home' ? 0 : groupOf(sl).endsWith('-l') ? -0.5 : 0.5, pr = PROFILE.get(itemId);
+  const w = bw * tu.k, h = bh * tu.k, slope = groupOf(sl).endsWith('-l') ? -0.5 : 0.5, pr = PROFILE.get(itemId);
   const x = free ? at[0] : at[0] + tu.dx, y = free ? at[1] : at[1] + tu.dy;
   // the part of the outline that touches: its bottom fifth (a round thing's sides don't count)
   const vis = 1 - (pr?.pad ?? 0), touch = (pr?.pts ?? [[0.1, 1], [0.5, 1], [0.9, 1]]).filter(([, v]) => v >= vis - Math.max(0.2 * vis, 4 / Math.max(h, 1)));

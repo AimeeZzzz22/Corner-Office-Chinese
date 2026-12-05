@@ -131,7 +131,7 @@ export const HOME: Company = { id: 'home' as CompanyId, name: t('Home', '家'), 
   petBed: [376, 126],
   lamps: [{ x: 376, y: 184, to: 205, r: 16 }, { x: 296, y: 191, to: 206, r: 12 }, { x: 134, y: 136, to: 150, r: 13 }, { x: 155, y: 93, to: 99, r: 9 }],   // floor lamp, sofa side table, nightstand, desk
   acts: [
-    { id: 'desk', key: 'study', name: t('My desk', '我的书桌'), at: [144, 92], stand: [8, 7], seat: { x: 136, y: 112, dir: 1, cover: [129, 108, 14, 13] } },
+    { id: 'desk', key: 'study', name: t('My desk', '我的书桌'), at: [148, 96], stand: [9, 7], seat: { x: 152, y: 112, dir: 1, cover: [145, 108, 14, 13] } },   // the white corner desk (the chair sits in its L)
     { id: 'sofaL', key: 'read', name: t('Sofa', '沙发'), at: [318, 174], stand: [19, 10], seat: { x: 318, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'sofaM', key: 'read', name: t('Sofa', '沙发'), at: [336, 174], stand: [20, 10], also: [[21, 10]], seat: { x: 336, y: 188, dir: 1, cover: [303, 191, 66, 18] } },
     { id: 'sofaR', key: 'read', name: t('Sofa', '沙发'), at: [354, 174], stand: [22, 10], seat: { x: 354, y: 188, dir: 1, cover: [303, 191, 66, 18] } },

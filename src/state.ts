@@ -53,7 +53,8 @@ export interface Save {
   // lookDone: the first-day look was picked (the booth then works as a retake)
   desk: string[];     // starter gifts already unwrapped
   place: Record<string, string | null>;
-  placeHome: Record<string, string | null>;   // things set out on the home desk (each thing is at home or at the office, never both)
+  placeHome: Record<string, string | null>;
+  homeDeskV: number;   // 2: the home desk is the corner one (spots from the first, front-on desk don't fit it)   // things set out on the home desk (each thing is at home or at the office, never both)
   // the piggy bank: minutes of finished work toward the next blind box, boxes waiting to be opened, and today's count
   blind: { mins: number; ready: number; day: string; earned: number };
   pack: Record<string, number>;
@@ -83,7 +84,7 @@ export const fresh = (): Save => {
   const company: CompanyId = Math.random() < 0.5 ? 'stitchlight' : 'moonpuff';      // the offer letter comes from a random company
   return { v: 1, name: '', coins: 0, xp: 0, company, hearts: zero(), ordersDone: zero(), tray: newTray(company), picked: null, order: null, result: null, phase: 'offer', fast: false, sound: true, music: true, musicVol: 0.6, labelsBy: {},
     look: { ...DEFAULT_LOOK }, pet: 'orange_cat', birthday: null, badgeNo: `${String(Math.floor(Math.random() * 9000) + 1000)}`, vibe: null, vibeDraws: 0,
-    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, placeHome: {}, games: { plays: 0, best: 0, intro: false }, chimeOnly: false, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
+    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, placeHome: {}, homeDeskV: 2, games: { plays: 0, best: 0, intro: false }, chimeOnly: false, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
 };
 
 const KEY = ZH ? 'corner-office-demo-v1-zh' : 'corner-office-demo-v1';   // both sites share one origin on GitHub Pages
@@ -101,7 +102,7 @@ export function load(): Save {
       // saves from before the desk phone was a gift: it was already on the desk
       if (out.desk.includes('piggy') && !out.desk.includes('phone') && out.phase !== 'gifts') out.desk = [...out.desk, 'phone'];
       // unwrapped things with no spot yet go to their home spot
-      out.place = { ...(s.place ?? {}) }; out.placeHome = { ...(s.placeHome ?? {}) }; for (const d of out.desk) if (!(d in out.place) && !out.placeHome[d]) out.place[d] = freeSlot(d, out.place);
+      out.place = { ...(s.place ?? {}) }; out.placeHome = { ...(s.placeHome ?? {}) }; if (s.homeDeskV !== 2) { out.placeHome = {}; out.desk = out.desk.filter((d) => d !== 'home_lamp'); out.homeDeskV = 2; }   // the home desk changed shape: what was on it goes back in the backpack for (const d of out.desk) if (!(d in out.place) && !out.placeHome[d]) out.place[d] = freeSlot(d, out.place);
       // saves from before the welcome gift: anyone already past onboarding has it waiting
       if (typeof s.guide !== 'number') out.guide = -1;
       if (!Array.isArray(s.tipsSeen)) out.tipsSeen = [];
