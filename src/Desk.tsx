@@ -58,8 +58,8 @@ const profCanvas = typeof document !== 'undefined' ? document.createElement('can
 const SET_SPOT: string[] = ['wall', 'pet', 'riser', 'mouse', 'monitor'];
 /** the pet's things beside the office desk: which is empty or needs cleaning */
 export type PetCorner = { clean: 'litter' | 'pad' | 'hay' | 'pond'; water: boolean; food: boolean; dirty: boolean };
-const CORNER = [880, 556];
-export const cornerOf = (pet: string, c: Parameters<typeof wanted>[0]): PetCorner => { const n = wanted(c); return { clean: cleanKind(pet), water: n.includes('water'), food: n.includes('food'), dirty: n.includes('clean') }; };   // canvas px of the corner layer's top-left (the layer is 70x40 art px at 4x)
+const CORNER = [952, 600];   // canvas px of the corner layer's top-left: the floor right of the desk, along the right wall (an 80x50 art px layer at 4x)
+export const cornerOf = (pet: string, c: Parameters<typeof wanted>[0]): PetCorner => { const n = wanted(c); return { clean: cleanKind(pet), water: n.includes('water'), food: n.includes('food'), dirty: n.includes('clean') }; };
 function readProfile(pics: Pics, id: string) {
   const it = item(id); let im: HTMLImageElement | undefined, r: number[];
   if (it.src) { im = pics.atlas; r = it.src; } else { im = pics.items[id]; r = it.box; }
@@ -100,7 +100,7 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   setMonLift(rz && opts.lifted !== rz.id ? rz.lift : 0);   // what's stuck on the monitor goes up with it
   // the pet's corner on the floor to the right of the desk: its bowls and its litter box (pee pad, hay, pond)
   if (!home && opts.care) { const c = opts.care, ox = CORNER[0] / 4, oy = CORNER[1] / 4;
-    drawCare(x, `iso_${c.clean}${c.dirty ? 0 : 1}`, ox, oy, 4); drawCare(x, `iso_bowl_w${c.water ? 0 : 1}`, ox, oy, 4); drawCare(x, `iso_bowl_f${c.food ? 0 : 1}`, ox, oy, 4); }
+    drawCare(x, `iso_${c.clean}${c.dirty ? 0 : 1}`, ox, oy, 4); drawCare(x, `iso_bowls${c.water ? 0 : 1}${c.food ? 0 : 1}`, ox, oy, 4); }
   if (opts.glow) { x.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4) ** 2; x.drawImage(opts.glow, 0, 0); x.globalAlpha = 1; }   // dragging: a pulsing ring round every surface it may stand on
   const ents: [string, string | null, boolean][] = Object.entries(place).map(([id, sl]) => [id, sl, false]);
   if (opts.preview) ents.push([opts.preview.id, opts.preview.sl, true]);   // where it would land if let go here
@@ -382,7 +382,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
             <ItemPicFill id={held.id} /></span>); })()}
       </div>
       {petOpen && mode === 'desk' && <div className="pet-shade" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPetOpen(false)}>
-        <PetCard s={s} up={up} tap={tap} start={typeof petOpen === 'string' ? petOpen : null} close={() => setPetOpen(false)} heart={() => { play('heart_pop', 0.4); setHearts((n) => n + 1); }} /></div>}
+        <PetCard s={s} up={up} tap={tap} place={home ? 'home' : 'office'} start={typeof petOpen === 'string' ? petOpen : null} close={() => setPetOpen(false)} heart={() => { play('heart_pop', 0.4); setHearts((n) => n + 1); }} /></div>}
       {tuning && place[tuning.id] && <TunePanel id={tuning.id} sl={place[tuning.id]!} pool={s.desk} close={() => setTuning(null)}
         put={(id, sl) => { const pl = { ...place }; for (const [k, v] of Object.entries(pl)) if (v === sl) pl[k] = null; pl[id] = sl; up({ [key]: pl }); setTuning({ id, sl }); }}
         refit={() => { const pl = { ...place }; if (pl[tuning.id] && !fits(tuning.id, pl[tuning.id]!)) { pl[tuning.id] = null; pl[tuning.id] = freeSlot(tuning.id, pl); up({ [key]: pl }); } }} />}

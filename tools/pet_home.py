@@ -4,7 +4,7 @@
 # consistent. Facing right; cells 24x18, feet on row 15.
 # Writes public/assets/ob/pets/<pet>_home.png, a strip of cells:
 #   0-1 stand (1 = blink)   2-5 move (walk / hop / waddle / scurry)   6 lie down awake   7-8 asleep (breathing)
-#   9-10 stretch            11-12 yawn
+#   9-10 stretch            11-12 yawn              13-14 eating / drinking (head down at a bowl, 14 = a little bob)
 # python3 tools/pet_home.py [contact_sheet.png]
 import sys
 from PIL import Image
@@ -98,6 +98,7 @@ def quad(pal, pose, k, kind):
   if bow: hy = top - 2; hx0 = x1 - 2
   if pose == 'sleep': hy = top - 1; hx0 = x1 - 2
   if pose == 'yawn' and k == 1: hy -= 1
+  if pose == 'eat': hy = G - 6 - (1 if k else 0); hx0 = x1 + 1     # head down in front of its paws, at the bowl, nodding a little
   c.rect(hx0, hy, hx0 + hw - 1, hy + 5, B, 1)
   mx, my = hx0 + hw, hy + 3                              # muzzle
   c.pts([(mx, my), (mx, my + 1), (mx - 1, my + 1)], L)
@@ -109,9 +110,10 @@ def quad(pal, pose, k, kind):
       if kind == 'fox': c.put(e, hy - 3, pal['S'])
     else:
       c.pts([(e, hy - 1), (e + 1, hy - 1), (e, hy - 2)], B); c.put(e + 1, hy - 1, P)
-  closed = (pose == 'stand' and k == 1) or pose == 'sleep' or pose == 'yawn'
+  closed = (pose == 'stand' and k == 1) or pose == 'sleep' or pose == 'yawn' or (pose == 'eat' and k == 1)
   eyes(c, hx0 + 4, hy + 1, closed)
   c.put(hx0 + 3, hy + 4, P)
+  if pose == 'eat' and k == 0: c.put(mx, my + 2, pal['P'])   # a little tongue lapping
   nx = mx + (1 if kind in ('fox', 'corgi') else 0)
   c.put(nx, my, INK if kind in ('fox', 'corgi', 'tuxedo') else pal['N'])
   if pose == 'yawn':
@@ -145,6 +147,7 @@ def bunny(pal, pose, k):
   if low: c.pts([(x1 + 1, G), (x1 + 2, G), (x1 + 3, G)], B)
   hx0, hy = x1 - 4, top - 3
   if pose == 'yawn' and k == 1: hy -= 1
+  if pose == 'eat': hx0, hy = x1 - 2, G - 6 - (1 if k else 0)        # nose down in the bowl
   c.rect(hx0, hy, hx0 + 6, hy + 5, B, 1)
   if lie or low:                                         # ears laid back along the back
     c.rect(hx0 - 5, hy, hx0, hy + 1, B); c.rect(hx0 - 4, hy, hx0 - 1, hy, P)
@@ -152,7 +155,7 @@ def bunny(pal, pose, k):
     for i in range(5):
       c.put(hx0 + 1, hy - 1 - i, B); c.put(hx0 + 2, hy - 1 - i, P if 0 < i < 4 else B)
     for i in range(4): c.put(hx0 + 4, hy - 1 - i, B)
-  closed = (pose == 'stand' and k == 1) or pose == 'sleep' or pose == 'yawn'
+  closed = (pose == 'stand' and k == 1) or pose == 'sleep' or pose == 'yawn' or (pose == 'eat' and k == 1)
   eyes(c, hx0 + 4, hy + 1, closed)
   c.put(hx0 + 7, hy + 3, pal['N']); c.put(hx0 + 3, hy + 4, P)
   if pose == 'yawn': c.pts([(hx0 + 6, hy + 5), (hx0 + 5, hy + 5)] + ([(hx0 + 5, hy + 6), (hx0 + 6, hy + 6)] if k else []), INK)
@@ -179,8 +182,10 @@ def hamster(pal, pose, k):
     if tall: c.pts([(x1, top + 4), (x1 + 1, top + 3)], B)
   closed = (pose == 'stand' and k == 1) or pose == 'sleep' or pose == 'yawn'
   ex, ey = x1 - 3, top + 2
+  if pose == 'eat':                                      # leans over the bowl, nibbling with its paws at its mouth
+    c.pts([(x1 + 1, by - 2), (x1 + 1, by - 1), (x1, by)], B); ey += 1 + (1 if k else 0); closed = k == 1
   eyes(c, ex, ey, closed)
-  c.put(x1, top + 4, pal['N']); c.put(ex - 1, ey + 3, P)
+  c.put(x1, top + 4 + (ey - top - 2), pal['N']); c.put(ex - 1, ey + 3, P)
   if pose == 'yawn': c.pts([(x1 - 1, top + 6)] + ([(x1, top + 6), (x1 - 1, top + 7)] if k else []), INK)
   c.anc = dict(hat=(x1 - 4, top), neck=(x1 - 7, x1 - 2, top + 5), bow=(x0 + 4, top - 1))
   return c
@@ -208,9 +213,10 @@ def duck(pal, pose, k):
   else:
     hy = top - 5 - (1 if pose == 'yawn' and k == 1 else 0) - (1 if pose == 'stretch' and k == 1 else 0)
     hx = x1 - 2 + tilt
+    if pose == 'eat': hy, hx = G - 6 - (1 if k else 0), x1 + 1   # dabbling: head down, beak in the bowl
     c.ell(hx, hy + 2, 2.8, 2.8, B)
     c.pts([(hx, hy - 1), (hx - 1, hy - 2)], B)
-    closed = (pose == 'stand' and k == 1) or pose == 'yawn'
+    closed = (pose == 'stand' and k == 1) or pose == 'yawn' or (pose == 'eat' and k == 1)
     eyes(c, hx + 1, hy + 1, closed)
     if pose == 'yawn':                                   # beak opens: top half tips up, a dark gap, bottom half
       c.pts([(hx + 3, hy + 3 - k), (hx + 4, hy + 3 - k), (hx + 5, hy + 3 - k - (1 if k else 0))], Y)
@@ -232,13 +238,14 @@ def frog(pal, pose, k):
   B, D, L = pal['B'], pal['D'], pal['L']
   c = Cel()
   leap = pose == 'walk' and k == 2
-  crouch = (pose == 'walk' and k == 1) or pose in ('lie', 'sleep')
+  crouch = (pose == 'walk' and k == 1) or pose in ('lie', 'sleep', 'eat')
   up = 3 if leap else 0
   rise = (1 if pose == 'stretch' and k == 1 else 0) + (1 if pose == 'sleep' and k == 1 else 0)
   x0 = 7 if not leap else 9
   by = G - up
   c.ell(x0 + 4, by - 2 + (1 if crouch else 0), 4.4, 2.4 + (0 if crouch else 0.3), B)            # round body
   hx, hy = x0 + 8, by - 4 + (1 if crouch else 0) - rise - (1 if pose == 'yawn' and k else 0)
+  if pose == 'eat': hx += 1; hy += 1 - (1 if k else 0)
   c.ell(hx, hy, 3.4, 2.5, B)                                                                     # wide head
   c.ell(hx, hy - 3, 1.6, 1.4, B)                                                                 # eye bump on top
   for x in range(hx - 1, hx + 4):                                                                # pale throat
@@ -259,6 +266,7 @@ def frog(pal, pose, k):
     c.pts([(x, my) for x in range(hx - 1, hx + 4)], INK)
     if k: c.pts([(x, my + 1) for x in range(hx - 1, hx + 4)], INK); c.pts([(hx, my + 1), (hx + 1, my + 1)], pal['P'])
   else: c.pts([(x, my) for x in range(hx, hx + 4)], D)
+  if pose == 'eat' and k == 0: c.pts([(hx + 4, my), (hx + 5, my + 1), (hx + 6, my + 1)], pal['P'])   # the tongue flicks out
   c.put(hx + 1, hy - 1, pal['P'])
   c.anc = dict(hat=(hx - 2, hy - 2), neck=(hx - 4, hx, hy + 2), bow=(hx - 3, hy - 2))
   return c
@@ -274,8 +282,8 @@ PETS = {
   'frog':       dict(fn='frog', B='#a9d977', D='#84bb56', L='#e6f5c8', P='#f4a6b4'),
 }
 POSES = [('stand', 0), ('stand', 1), ('walk', 0), ('walk', 1), ('walk', 2), ('walk', 3), ('lie', 0), ('sleep', 0), ('sleep', 1),
-         ('stretch', 0), ('stretch', 1), ('yawn', 0), ('yawn', 1)]
-LABELS = ['站着', '眨眼', '移动①', '移动②', '移动③', '移动④', '趴着', '睡觉', '呼吸', '伸懒腰①', '伸懒腰②', '打哈欠①', '打哈欠②']
+         ('stretch', 0), ('stretch', 1), ('yawn', 0), ('yawn', 1), ('eat', 0), ('eat', 1)]
+LABELS = ['站着', '眨眼', '移动①', '移动②', '移动③', '移动④', '趴着', '睡觉', '呼吸', '伸懒腰①', '伸懒腰②', '打哈欠①', '打哈欠②', '低头吃①', '低头吃②']
 
 # ------------------------------------------------------------------ things a pet can wear (from blind packs), in the
 # colours of their pack pictures. Each returns {(x, y): colour} around an anchor; pixels the animal already has in ink

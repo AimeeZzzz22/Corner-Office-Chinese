@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { petName, petCall, PetSprite } from './Onboarding';
 import { TIERS, tierOf, careToday, careUpdate, cleanName, cleanKind, PATS_A_DAY, CARE, wants, nextRound, Need } from './pet';
 import { PetCare } from './pet';
-import CareGame from './CareGame';
+import CareGame, { CarePlace } from './CareGame';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 // pet/ui.png: 0 water, 1 food, 2 scoop, 3 bedding, 4 pond, 5 pat, 6 lock, 7 paw
@@ -18,7 +18,7 @@ const cleanIcon = (pet: string) => ({ litter: 2, pad: 2, hay: 3, pond: 4 })[clea
 const backdrop = (pet: string) => (/frog|duck/.test(pet) ? '#dcefe4' : /bunny|hamster/.test(pet) ? '#f8e6ee' : /fox|corgi/.test(pet) ? '#fbe8d4' : '#efe6f7');
 
 interface S { pet: string; petWear: string[]; petNick: string; petLove: number; petTierSeen: number; petCare: PetCare | null; pack: Record<string, number>; petToysSeen: string[] }
-export default function PetCard({ s, up, close, heart, tap, start }: { s: S; up: (p: Partial<S>) => void; close: () => void; heart: () => void; tap: () => void; start?: Need | null }) {
+export default function PetCard({ s, up, close, heart, tap, start, place = 'office' }: { s: S; up: (p: Partial<S>) => void; close: () => void; heart: () => void; tap: () => void; start?: Need | null; place?: CarePlace }) {
   const [naming, setNaming] = useState(false);
   const [game, setGame] = useState<Need | null>(start && wants(s.petCare, start) ? start : null);   // a care scene playing
   const [pat, setPat] = useState<{ n: number; roll: boolean } | null>(null);
@@ -39,7 +39,7 @@ export default function PetCard({ s, up, close, heart, tap, start }: { s: S; up:
     { k: 'clean' as const, icon: cleanIcon(s.pet), label: cleanName(s.pet), want: wants(c, 'clean') },
   ];
   const patGain = c.pats < PATS_A_DAY;
-  if (game) return <CareGame pet={s.pet} wear={s.petWear} kind={game} tap={tap} cancel={() => setGame(null)} done={() => { doIt(game); setGame(null); }} />;
+  if (game) return <CareGame pet={s.pet} wear={s.petWear} kind={game} place={place} tap={tap} cancel={() => setGame(null)} done={() => { doIt(game); setGame(null); }} />;
   const shown = look ?? (next ? tier + 1 : tier);
   return (
     <div className="pet-card card" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
