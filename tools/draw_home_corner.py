@@ -79,14 +79,14 @@ def back():
     # two small wooden brackets under the shelf (drawn first: the shelf sits on them): a strip on the wall, an arm
     # under the board and a brace between them
     for b in (44, 104):
-        poly(d, [(0, b, 80), (0, b, 67), (0, b + 2, 67), (0, b + 2, 80)], C['shelfF'])          # on the wall
-        poly(d, [(0, b, 80), (6, b, 80), (6, b, 78.5), (0, b, 78.5)], C['shelfF'])                # under the board
-        d.line([P(0.5, b, 69), P(6, b, 79)], fill=C['shelfF'], width=2)                          # the brace
-        d.line([P(0, b + 2, 67), P(0, b + 2, 80)], fill=hx('#9c7650'))
-    poly(d, [(0, 36, 84), (7, 36, 84), (7, 112, 84), (0, 112, 84)], C['shelf'])
-    poly(d, [(7, 36, 84), (7, 36, 80), (7, 112, 80), (7, 112, 84)], C['shelfF'])
-    poly(d, [(0, 112, 84), (7, 112, 84), (7, 112, 80), (0, 112, 80)], C['shelfF'])
-    d.line([P(7, 36, 80), P(7, 112, 80)], fill=C['wood'])
+        poly(d, [(0, b, 96), (0, b, 83), (0, b + 2, 83), (0, b + 2, 96)], C['shelfF'])          # on the wall
+        poly(d, [(0, b, 96), (6, b, 96), (6, b, 94.5), (0, b, 94.5)], C['shelfF'])                # under the board
+        d.line([P(0.5, b, 85), P(6, b, 95)], fill=C['shelfF'], width=2)                          # the brace
+        d.line([P(0, b + 2, 83), P(0, b + 2, 96)], fill=hx('#9c7650'))
+    poly(d, [(0, 36, 100), (7, 36, 100), (7, 112, 100), (0, 112, 100)], C['shelf'])
+    poly(d, [(7, 36, 100), (7, 36, 96), (7, 112, 96), (7, 112, 100)], C['shelfF'])
+    poly(d, [(0, 112, 100), (7, 112, 100), (7, 112, 96), (0, 112, 96)], C['shelfF'])
+    d.line([P(7, 36, 96), P(7, 112, 96)], fill=C['wood'])
     # a rug in front of the desk
     def ell(ca, cb, r, col):
         d.polygon([P(ca + r * math.cos(t / 40 * 2 * math.pi), cb + r * math.sin(t / 40 * 2 * math.pi), 0) for t in range(40)], fill=col)
@@ -148,7 +148,7 @@ def surfaces():
     d.polygon([P(0, 0, T), P(16, 0, T), P(16, 16, T), P(0, 16, T)], fill=(0, 0, 0))    # the laptop's corner
     d.polygon([P(84, 0, T), P(A, 0, T), P(A, D, T), P(84, D, T)], fill=(0, 0, 0))     # the pet's end of the right arm
     d.polygon([P(38, 0, 52), P(38, 7, 52), P(100, 7, 52), P(100, 0, 52)], fill=(4, 0, 0))     # the windowsill (upper-r)
-    d.polygon([P(0, 36, 84), P(7, 36, 84), P(7, 112, 84), P(0, 112, 84)], fill=(5, 0, 0))     # the shelf (shelf-lt)
+    d.polygon([P(0, 36, 100), P(7, 36, 100), P(7, 112, 100), P(0, 112, 100)], fill=(5, 0, 0))     # the shelf (shelf-lt)
     return im
 
 up = lambda im: im.resize((W * K, H * K), Image.NEAREST)
