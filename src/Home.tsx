@@ -7,6 +7,7 @@ import { HomeTask, Save } from './state';
 import { treat, treatsToday } from './treats';
 const A = `${import.meta.env.BASE_URL}assets/`;
 import { play } from './sfx';
+import { petSprite } from './deskSlots';
 
 export type Act = 'cook' | 'read' | 'study' | 'workout';   // the timed things you do at home (XP only)
 export const ACTS: Record<Act, { emoji: string; title: string; doing: string; ideas: string[] }> = {
@@ -124,28 +125,52 @@ export function SleepCard({ s, wake }: { s: Save; wake: (rested: boolean) => voi
 // resets anything. Your own words for each workout are kept in the log below the month.
 export const workoutLog = (s: Save) => s.homeLog.filter((h) => h.key === 'workout' && h.worked >= 5);
 export const workoutDaysIn = (s: Save, y: number, m: number) => [...new Set(workoutLog(s).filter((h) => { const d = new Date(h.at); return d.getFullYear() === y && d.getMonth() === m; }).map((h) => new Date(h.at).getDate()))];
+// The workout calendar: a paper wall calendar. Each day you moved gets a sticker (picked by the date), today is
+// circled, your pet peeks over the top and says something kind. It only ever adds up: a gap resets nothing.
+const stickerOf = (y: number, m: number, d: number) => (y * 7 + m * 13 + d * 5) % 6;
+const tiltOf = (y: number, m: number, d: number) => ((y + m * 3 + d * 11) % 5) * 4 - 8;
 export function CalendarCard({ s, close }: { s: Save; close: () => void }) {
   const [off, setOff] = useState(0);
   const now = new Date(), view = new Date(now.getFullYear(), now.getMonth() + off, 1), y = view.getFullYear(), m = view.getMonth();
   const days = new Date(y, m + 1, 0).getDate(), first = (view.getDay() + 6) % 7, done = new Set(workoutDaysIn(s, y, m));
   const log = workoutLog(s), mins = log.reduce((a, h) => a + h.worked, 0), allDays = new Set(log.map((h) => new Date(h.at).toDateString())).size;
-  const title = ZH ? `${y}年${m + 1}月` : view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const month = ZH ? `${m + 1}月` : view.toLocaleDateString('en-US', { month: 'long' });
   const wk = ZH ? ['一', '二', '三', '四', '五', '六', '日'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const isToday = (d: number) => off === 0 && d === now.getDate();
+  const isToday = (d: number) => off === 0 && d === now.getDate(), future = (d: number) => off === 0 && d > now.getDate();
+  const n = done.size, pet = petSprite(s.pet, s.petWear);
+  const line = off < 0 ? (n ? t('A lovely month of moving.', '那个月也动得很棒。') : t('A resting month. That’s fine too.', '那个月在休息，也没关系。'))
+    : n === 0 ? t('Shall we move a little today? I’ll keep you company.', '今天动一动？我陪你。')
+    : n < 4 ? t('A great start!', '开了个好头！') : n < 8 ? t('The stickers are piling up!', '贴纸越来越多啦！') : n < 15 ? t('What a lively month!', '这个月好有活力！') : t('You’re the star of this calendar!', '你是这本日历的大明星！');
+  const flip = (k: number) => { play('ui_tap', 0.4); setOff(off + k); };
   return (
-    <div className="home-shade" onClick={close}><div className="card cal-card" onClick={(e) => e.stopPropagation()}>
-      <div className="between"><div className="pix h1">{t('Workout calendar', '健身日历')}</div><button className="bb-x" onClick={() => { play('ui_tap', 0.4); close(); }} aria-label={t('Close', '关闭')}>✕</button></div>
-      <div className="sub">{t('A tick for every day you moved. It only adds up: a gap never resets anything.', '动过的日子打个勾。只算累计，中间断了也没关系。')}</div>
-      <div className="cal-nav"><button className="btn ghost small" onClick={() => { play('ui_tap', 0.4); setOff(off - 1); }}>←</button><b>{title}</b><button className="btn ghost small" disabled={off >= 0} onClick={() => { play('ui_tap', 0.4); setOff(off + 1); }}>→</button></div>
-      <div className="cal-grid">
-        {wk.map((w, i) => <span key={'w' + i} className="cal-wk">{w}</span>)}
-        {Array.from({ length: first }, (_, i) => <span key={'e' + i} />)}
-        {Array.from({ length: days }, (_, i) => i + 1).map((d) => <span key={d} className={`cal-day${done.has(d) ? ' done' : ''}${isToday(d) ? ' today' : ''}`}><small>{d}</small>{done.has(d) && <i>✓</i>}</span>)}
+    <div className="home-shade" onClick={close}><div className="wcal" onClick={(e) => e.stopPropagation()}>
+      <div className="wcal-rings">{Array.from({ length: 10 }, (_, i) => <i key={i} />)}</div>
+      <button className="wcal-x" onClick={() => { play('ui_tap', 0.4); close(); }} aria-label={t('Close', '关闭')}>✕</button>
+      <div className="wcal-head">
+        <button className="wcal-arrow" onClick={() => flip(-1)} aria-label={t('Last month', '上个月')}>◀</button>
+        <div className="wcal-month"><b className="pix">{month}</b><small className="pix">{y}</small></div>
+        <button className="wcal-arrow" disabled={off >= 0} onClick={() => flip(1)} aria-label={t('Next month', '下个月')}>▶</button>
+        <span className="wcal-pet" style={{ backgroundImage: `url(${A}ob/pets/${pet}.png)` }} />
       </div>
-      <div className="cal-sum"><span><b className="pix">{done.size}</b>{t(' days this month', ' 天 · 这个月')}</span><span><b className="pix">{allDays}</b>{t(' days in all', ' 天 · 一共')}</span><span><b className="pix">{mins}</b>{t(' min in all', ' 分钟 · 一共')}</span></div>
+      <div className="wcal-page" key={off}>
+        {wk.map((w, i) => <span key={'w' + i} className={`wcal-wk${i >= 5 ? ' we' : ''}`}>{w}</span>)}
+        {Array.from({ length: first }, (_, i) => <span key={'e' + i} className="wcal-day blank" />)}
+        {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
+          <span key={d} className={`wcal-day${future(d) ? ' later' : ''}`}>
+            <small className="pix">{d}</small>
+            {done.has(d) && <i className="wcal-sticker" style={{ backgroundImage: `url(${A}cal/stickers.png)`, backgroundPosition: `${(stickerOf(y, m, d) / 5) * 100}% 0`, transform: `rotate(${tiltOf(y, m, d)}deg)` }} />}
+            {isToday(d) && <i className="wcal-today" style={{ backgroundImage: `url(${A}cal/today.png)` }} />}
+          </span>))}
+      </div>
+      <div className="wcal-say"><span className="pix">{ZH ? `${n} 张贴纸` : `${n} sticker${n === 1 ? '' : 's'}`}</span><p>{line}</p></div>
+      <div className="wcal-foot">
+        <span>{ZH ? <>一共 <b className="pix">{allDays}</b> 天</> : <><b className="pix">{allDays}</b> days in all</>}</span>
+        <span>{ZH ? <>一共 <b className="pix">{mins}</b> 分钟</> : <><b className="pix">{mins}</b> min in all</>}</span>
+        <span className="wcal-hint">{t('Gaps never reset anything.', '中间断了也没关系，只会越攒越多。')}</span>
+      </div>
       {log.length > 0
-        ? <div className="cal-log">{[...log].reverse().slice(0, 4).map((h) => <div key={h.at}><span>{new Date(h.at).toLocaleDateString(ZH ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' })}</span><b>{h.what}</b><em>{h.worked} {t('min', '分钟')}</em></div>)}</div>
-        : <div className="cal-empty">{t('Nothing yet. Work out on the yoga mat and the first tick appears here.', '还没有记录。去瑜伽垫上动一动，这里就会出现第一个勾。')}</div>}
+        ? <div className="wcal-log">{[...log].sort((a, b) => b.at - a.at).slice(0, 3).map((h) => <div key={h.at}><i style={{ backgroundImage: `url(${A}cal/stickers.png)`, backgroundPosition: `${(stickerOf(new Date(h.at).getFullYear(), new Date(h.at).getMonth(), new Date(h.at).getDate()) / 5) * 100}% 0` }} /><span>{new Date(h.at).toLocaleDateString(ZH ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' })}</span><b>{h.what}</b><em>{h.worked} {t('min', '分钟')}</em></div>)}</div>
+        : <div className="wcal-empty">{t('Work out on the yoga mat and your first sticker lands here.', '去瑜伽垫上动一动，第一张贴纸就会贴在这里。')}</div>}
     </div></div>
   );
 }

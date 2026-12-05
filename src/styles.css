@@ -2178,3 +2178,35 @@ button.mg2-pill { cursor: pointer; } button.mg2-pill:disabled { cursor: default;
 .mg2-small { font-size: 1cqw; color: var(--muted); }
 .mg2-stats { display: grid; gap: .7cqw; } .mg2-stats div { display: flex; justify-content: space-between; align-items: center; background: var(--soft); border-radius: .8cqw; padding: .8cqw 1.4cqw; font-size: 1.15cqw; } .mg2-stats b { font-size: 1.25cqw; }
 .mg2-coins { display: flex; align-items: center; gap: .7cqw; font-weight: 800; font-size: 1.4cqw; } .mg2-coins img { width: 2cqw; image-rendering: pixelated; } .mg2-coins span { font-size: 1.05cqw; font-weight: 600; color: var(--muted); }
+/* the workout calendar: a pixel paper wall calendar with stickers (Home.tsx CalendarCard) */
+.wcal { position: relative; width: 440px; max-width: 94vw; background: #fbf6ea; border: 4px solid #3b2f2a; box-shadow: 6px 6px 0 rgba(59, 47, 42, .35); padding: 0 0 14px; display: grid; gap: 10px; animation: arFade .2s ease-out; image-rendering: pixelated; }
+.wcal-rings { position: absolute; left: 22px; right: 22px; top: -14px; display: flex; justify-content: space-between; pointer-events: none; }
+.wcal-rings i { width: 8px; height: 22px; background: #8f8a99; border: 3px solid #3b2f2a; border-radius: 0; box-shadow: inset 2px 0 0 #c9c4d2; }
+.wcal-x { position: absolute; right: 8px; top: 10px; z-index: 2; width: 30px; height: 30px; border: 3px solid #3b2f2a; background: #fbf6ea; color: #3b2f2a; font-weight: 900; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; }
+.wcal-x:hover { background: #fff; }
+.wcal-head { position: relative; background: #d9534f; border-bottom: 4px solid #3b2f2a; height: 76px; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px 52px 0; box-shadow: inset 0 -6px 0 #b9403e, inset 0 6px 0 #e8736f; }
+.wcal-month { display: grid; justify-items: center; color: #fff8ea; line-height: 1; min-width: 150px; text-shadow: 3px 3px 0 #8f2f2e; }
+.wcal-month b { font-size: 34px; } .wcal-month small { font-size: 15px; opacity: .85; margin-top: 3px; }
+.wcal-arrow { width: 34px; height: 34px; border: 3px solid #3b2f2a; background: #fff8ea; color: #b9403e; font-size: 13px; cursor: pointer; box-shadow: 3px 3px 0 #8f2f2e; padding: 0; }
+.wcal-arrow:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #8f2f2e; } .wcal-arrow:disabled { opacity: .35; cursor: default; }
+.wcal-pet { position: absolute; left: 12px; bottom: -6px; width: 48px; height: 60px; background-size: 96px 60px; background-position: 0 0; background-repeat: no-repeat; image-rendering: pixelated; animation: wcalPeek 2.4s ease-in-out infinite; }
+@keyframes wcalPeek { 50% { transform: translateY(-4px); } }
+.wcal-page { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; margin: 0 16px; border-left: 2px dashed #e0d4bc; border-top: 2px dashed #e0d4bc; animation: wcalFlip .35s ease-out; transform-origin: top center; }
+@keyframes wcalFlip { from { transform: perspective(600px) rotateX(-70deg); opacity: 0; } }
+.wcal-wk { text-align: center; font-size: 12px; font-weight: 800; color: #8a7a6a; padding: 4px 0; border-right: 2px dashed #e0d4bc; border-bottom: 2px dashed #e0d4bc; } .wcal-wk.we { color: #d9534f; }
+.wcal-day { position: relative; height: 44px; border-right: 2px dashed #e0d4bc; border-bottom: 2px dashed #e0d4bc; }
+.wcal-day small { position: absolute; left: 4px; top: 2px; font-size: 12px; color: #7a6a5a; }
+.wcal-day.later small { opacity: .4; } .wcal-day.blank { background: rgba(224, 212, 188, .25); }
+.wcal-sticker { position: absolute; left: 50%; top: 52%; width: 32px; height: 32px; margin: -14px 0 0 -14px; background-size: 192px 32px; image-rendering: pixelated; animation: wcalStick .3s ease-out; filter: drop-shadow(1px 2px 0 rgba(59, 47, 42, .25)); }
+@keyframes wcalStick { from { transform: scale(1.6) rotate(0); opacity: 0; } }
+.wcal-today { position: absolute; inset: 2px 1px; background-size: 100% 100%; image-rendering: pixelated; pointer-events: none; }
+.wcal-say { margin: 2px 16px 0; display: flex; align-items: center; gap: 12px; background: #fff; border: 3px solid #3b2f2a; padding: 8px 12px; position: relative; }
+.wcal-say span { flex: none; background: #f6c945; border: 2px solid #3b2f2a; padding: 2px 8px; font-size: 14px; color: #3b2f2a; }
+.wcal-say p { margin: 0; font-size: 14px; font-weight: 600; color: #3b2f2a; overflow-wrap: anywhere; }
+.wcal-foot { margin: 0 16px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #7a6a5a; align-items: baseline; }
+.wcal-foot b { font-size: 16px; color: #3b2f2a; } .wcal-hint { margin-left: auto; }
+.wcal-log { margin: 0 16px; display: grid; gap: 5px; }
+.wcal-log div { display: grid; grid-template-columns: 22px 58px 1fr auto; align-items: center; gap: 8px; font-size: 13px; background: #fff; border: 2px dashed #d9cbb0; padding: 4px 10px; }
+.wcal-log i { width: 20px; height: 20px; background-size: 120px 20px; image-rendering: pixelated; }
+.wcal-log span, .wcal-log em { color: #8a7a6a; font-style: normal; white-space: nowrap; } .wcal-log b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wcal-empty { margin: 0 16px; font-size: 13px; color: #8a7a6a; text-align: center; padding: 10px; border: 2px dashed #d9cbb0; background: #fff; }
