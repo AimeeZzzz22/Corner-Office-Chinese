@@ -211,6 +211,16 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       for (let r = gm.y0; r <= gm.y1; r++) { const sr = gm.src + (((r - gm.src) % 2) + 2) % 2; x.drawImage(src, gm.x0 * S, sr * S, (gm.x1 - gm.x0 + 1) * S, S, gm.x0 * S, r * S, (gm.x1 - gm.x0 + 1) * S, S); }
       return c;
     };
+    // the over layer only says WHICH pixels stand in front of a walker; their colours come from the map picture itself,
+    // so the redrawn piece always matches what is on screen (the over export had stale colours: grey glass desks)
+    let overM: HTMLCanvasElement | null = null;
+    const masked = () => {
+      if (!overM && ready(over) && ready(bg)) {
+        const c = document.createElement('canvas'); c.width = (bg as HTMLImageElement).naturalWidth || bg.width; c.height = (bg as HTMLImageElement).naturalHeight || bg.height; const x = c.getContext('2d')!;
+        x.drawImage(over, 0, 0); x.globalCompositeOperation = 'source-in'; x.drawImage(bg, 0, 0); overM = c;
+      }
+      return overM;
+    };
     const p = me.current;
     // at home: the pet you chose at onboarding has its own day (real time). It sleeps in its bed at night and over lunch,
     // and in between it wanders, comes to sit by you, naps or plays. Click it for a cuddle.
@@ -510,8 +520,8 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
       }
 
       // ---- draw
-      if (co.giftInMap && !giftGone && !extrasRef.current?.surprise && bgImg.complete && overImg.complete) { bg = paintOut(bgImg); over = paintOut(overImg); giftGone = true; }
-      else if (giftGone && extrasRef.current?.surprise) { bg = bgImg; over = overImg; giftGone = false; }   // a new gift (replayed onboarding)
+      if (co.giftInMap && !giftGone && !extrasRef.current?.surprise && bgImg.complete && overImg.complete) { bg = paintOut(bgImg); over = paintOut(overImg); overM = null; giftGone = true; }
+      else if (giftGone && extrasRef.current?.surprise) { bg = bgImg; over = overImg; overM = null; giftGone = false; }   // a new gift (replayed onboarding)
       ctx.globalAlpha = 1; ctx.drawImage(bg, 0, 0);
       const wk = co.acts?.find((a) => a.key === 'workout');
       if (g.props?.tv) { const [tx0, ty0, tw0, th0] = g.props.tv as unknown as number[]; drawTvLoop(ctx, tx0 * S, ty0 * S, tw0 * S, th0 * S, t); ctx.imageSmoothingEnabled = false; }
@@ -586,9 +596,10 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
         ctx.globalAlpha = alpha; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px + 24, py + 94, 18, 6, 0, 0, 7); ctx.fill();
         ctx.drawImage(sh, frame * 16, w.moving ? 32 : 0, 16, 32, px, py, 48, 96); ctx.globalAlpha = 1;
         const feet = Math.floor(w.y / T);
-        if (ready(over)) for (let cy = feet - 2; cy <= feet + 1; cy++) for (let cx = Math.floor((w.x - 8) / T); cx <= Math.floor((w.x + 7) / T); cx++) {
+        const om = masked();
+        if (om) for (let cy = feet - 2; cy <= feet + 1; cy++) for (let cx = Math.floor((w.x - 8) / T); cx <= Math.floor((w.x + 7) / T); cx++) {
           if (cy < 0 || cx < 0 || cy >= g.h || cx >= g.w || g.base[cy][cx] <= feet) continue;
-          ctx.drawImage(over, cx * T * S, cy * T * S, T * S, T * S, cx * T * S, cy * T * S, T * S, T * S);
+          ctx.drawImage(om, cx * T * S, cy * T * S, T * S, T * S, cx * T * S, cy * T * S, T * S, T * S);
         }
       };
       if (tourRef.current && tourRef.current.stop >= 0 && tourRef.current.arrived) {          // highlight the stop once they are there
@@ -690,7 +701,7 @@ export default function Office({ onCoworker, frozen, menu, editing, labels, onLa
           else ctx.drawImage(n.sheet, (18 + f) * 16, 0, 16, cut, (sx - 8) * S, sy * S, 48, cut * S);
           ctx.globalAlpha = 1;
           // a full-height sitter (reception) has the counter drawn back over the legs
-          if (cut >= 32 && ready(over)) { const ry = Math.floor((sy + 32) / T) * T * S; ctx.drawImage(over, (sx - 16) * S, ry, 96, 96, (sx - 16) * S, ry, 96, 96); }
+          const om = masked(); if (cut >= 32 && om) { const ry = Math.floor((sy + 32) / T) * T * S; ctx.drawImage(om, (sx - 16) * S, ry, 96, 96, (sx - 16) * S, ry, 96, 96); }
         } });
         if (!seated) order.push({ y: n.y, draw: () => drawWalker(n, n.sheet, 1) });
       }
