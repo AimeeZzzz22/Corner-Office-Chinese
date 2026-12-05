@@ -8,7 +8,7 @@ import { play } from './sfx';
 // ---------------- for the demo's testers: a version line, a feedback box, a copy of the save, and one evening question ----------------
 export const VERSION = `demo 0.9 · ${typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}`;
 // Paste the questionnaire link here once it exists (a Google Form or Tally link); then a button opens it.
-export const FEEDBACK_URL = '';
+export const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfA3VThk6FDdIPDpx2bsx_SZyLYtFNmtu_lO2m5tBQ5DSav0Q/viewform';
 
 const dayKey = (d = new Date()) => d.toDateString();
 export const dayNo = (s: Save) => (s.day1 ? Math.max(1, Math.round((new Date(dayKey()).getTime() - new Date(s.day1).getTime()) / 864e5) + 1) : 1);
