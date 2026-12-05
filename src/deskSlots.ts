@@ -10,7 +10,7 @@ import { TOYS } from './pet';
 export type SlotKind = 'desk' | 'upper' | 'shelf' | 'wall' | 'pet' | 'riser' | 'mouse' | 'monitor';   // mouse: in the mouse's place (replacing it)   // monitor: stuck on the monitor's frame   // riser: under the monitor, lifting it   // pet: on the floor beside your pet, for its toys   // upper: the top of the desk's raised back
 
 export interface Slot { id: string; kind: SlotKind; at: [number, number]; lean?: -1 | 1 }   // lean: which wall a hanging picture is on (it slants with the wall)
-export const SLOTS: Slot[] = [
+const OFFICE_SLOTS: Slot[] = [
   // desk top, left arm (front to back), then the right arm. Spots are evenly spaced along each arm, halfway between the front edge and the raised back shelf.
   { id: 'desk-l1', kind: 'desk', at: [388, 528] },
   { id: 'desk-l2', kind: 'desk', at: [454, 495] },
@@ -52,6 +52,27 @@ export const SLOTS: Slot[] = [
   { id: 'wall-l2', kind: 'wall', at: [150, 452], lean: -1 },
   { id: 'wall-r2', kind: 'wall', at: [1130, 452], lean: 1 },
 ];
+// the home desk (public/assets/ob/home, drawn by tools/draw_home_desk.py): seen straight on, under the bedroom window.
+// Things stand freely on the desk, the windowsill (kind 'upper') and two wall shelves; pictures hang under the shelves;
+// toys go beside the pet, who sits on the right of the desk. No monitor, riser or mouse here: the laptop is part of it.
+const HOME_SLOTS: Slot[] = [
+  { id: 'pet-l1', kind: 'pet', at: [1030, 528] },
+  { id: 'wall-l1', kind: 'wall', at: [188, 392], lean: -1 },
+  { id: 'wall-r1', kind: 'wall', at: [1092, 392], lean: 1 },
+];
+export type Scene = 'office' | 'home';
+export const HOME_KINDS: SlotKind[] = ['desk', 'upper', 'shelf', 'wall', 'pet'];
+/** the spots of the desk being shown: the office desk's, or the home desk's (setScene swaps them) */
+export const SLOTS: Slot[] = [...OFFICE_SLOTS];
+let scene: Scene = 'office';
+export const curScene = () => scene;
+const surfs: Partial<Record<Scene, Uint8Array>> = {};
+export function setScene(sc: Scene) {
+  if (sc === scene) return;
+  scene = sc; SLOTS.splice(0, SLOTS.length, ...(sc === 'home' ? HOME_SLOTS : OFFICE_SLOTS)); surf = surfs[sc] ?? null;
+}
+/** can this thing go anywhere on the home desk? (a riser or the keycap can't) */
+export const homeable = (id: string) => item(id).fits.some((k) => HOME_KINDS.includes(k));
 
 export interface DeskItem {
   id: string; name: string; line: string;
@@ -121,10 +142,11 @@ export const defaultFits = (id: string) => baseItem(id).fits;
 export const SURFACES: [string, SlotKind][] = [['', 'desk'], ['desk-l', 'desk'], ['desk-r', 'desk'], ['upper-l', 'upper'], ['upper-r', 'upper'], ['shelf-lt', 'shelf'], ['shelf-lb', 'shelf'], ['shelf-rt', 'shelf'], ['shelf-rb', 'shelf']];
 const SW = 1280, SH = 832;
 let surf: Uint8Array | null = null;
-export function loadSurfaces(src: string) {
-  if (surf) return;
+const loading = new Set<Scene>();
+export function loadSurfaces(src: string, sc: Scene = 'office') {
+  if (surfs[sc] || loading.has(sc)) return; loading.add(sc);
   const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = SW; c.height = SH; const x = c.getContext('2d')!; x.drawImage(im, 0, 0);
-    const d = x.getImageData(0, 0, SW, SH).data; surf = new Uint8Array(SW * SH); for (let i = 0; i < surf.length; i++) surf[i] = d[i * 4]; };
+    const d = x.getImageData(0, 0, SW, SH).data, a = new Uint8Array(SW * SH); for (let i = 0; i < a.length; i++) a[i] = d[i * 4]; surfs[sc] = a; if (scene === sc) surf = a; };
   im.src = src;
 }
 export const surfReady = () => !!surf;
@@ -146,7 +168,7 @@ export const getProfile = (id: string) => PROFILE.get(id);
  *  In a free spot ('desk-l@x,y') x,y is the visible bottom itself, so the slot-era nudges (dx, dy) don't apply. */
 export function foot(itemId: string, sl: string) {
   const tu = tuneOf(itemId, sl), at = slot(sl).at, [, , bw, bh] = item(itemId).box, free = isFree(sl);
-  const w = bw * tu.k, h = bh * tu.k, slope = groupOf(sl).endsWith('-l') ? -0.5 : 0.5, pr = PROFILE.get(itemId);
+  const w = bw * tu.k, h = bh * tu.k, slope = scene === 'home' ? 0 : groupOf(sl).endsWith('-l') ? -0.5 : 0.5, pr = PROFILE.get(itemId);
   const x = free ? at[0] : at[0] + tu.dx, y = free ? at[1] : at[1] + tu.dy;
   // the part of the outline that touches: its bottom fifth (a round thing's sides don't count)
   const vis = 1 - (pr?.pad ?? 0), touch = (pr?.pts ?? [[0.1, 1], [0.5, 1], [0.9, 1]]).filter(([, v]) => v >= vis - Math.max(0.2 * vis, 4 / Math.max(h, 1)));
@@ -176,7 +198,7 @@ const FRONT = 7, BACK = 19;   // how far out over a front edge a thing may stand
 function onSurface(itemId: string, f: Foot): number {
   const s = surfAt(f.x, f.y - 1) || surfAt(f.x, f.y - 4) || surfAt(f.x, f.y - FRONT); if (!s || !item(itemId).fits.includes(SURFACES[s][1])) return 0;
   // flat: the same lay-down as the drawing (Desk.tsx): its width along one slope, its height along the other
-  const r = (f.slope > 0) !== f.flip, u = r ? [0.9, 0.45] : [0.9, -0.45], v = r ? [-0.9, 0.45] : [0.9, 0.45];
+  const r = (f.slope > 0) !== f.flip, u = f.slope === 0 ? [0.9, 0] : r ? [0.9, 0.45] : [0.9, -0.45], v = f.slope === 0 ? [0, 0.45] : r ? [-0.9, 0.45] : [0.9, 0.45];
   const pts: [number, number][] = f.flat ? [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0, 0]].map(([a, b]) => [f.x + a * f.w * u[0] + b * f.h * v[0], f.y - f.h / 4 + a * f.w * u[1] + b * f.h * v[1]] as [number, number])
     : f.touch.map(([dx, dy]) => [f.x + dx, f.y + dy - 1] as [number, number]);
   const L = level(s), on1 = (x: number, y: number) => level(surfAt(x, y)) === L;
@@ -216,6 +238,10 @@ export const fits = (itemId: string, slotId: string) => item(itemId).fits.includ
 export function freeSlot(itemId: string, place: Record<string, string | null>): string | null {
   const used = new Set(Object.values(place).filter(Boolean));
   const it = item(itemId);
+  if (scene === 'home') {
+    if (freeKinds(itemId) && surf) for (let y = 120; y < 600; y += 16) for (let x = 40; x < 1260; x += 24) { const sl = spotAt(itemId, x, y, place); if (sl) return sl; }
+    return SLOTS.find((s) => it.fits.includes(s.kind) && !used.has(s.id) && !clash(itemId, s.id, place))?.id ?? null;
+  }
   if (it.home && !used.has(it.home) && !clash(itemId, it.home, place)) return it.home;
   return SLOTS.find((s) => it.fits.includes(s.kind) && !used.has(s.id) && !clash(itemId, s.id, place))?.id ?? null;
 }
@@ -223,7 +249,7 @@ export function freeSlot(itemId: string, place: Record<string, string | null>): 
 const glowCache = new Map<string, HTMLCanvasElement>();
 export function surfGlow(itemId: string): HTMLCanvasElement | null {
   if (!surf) return null;
-  const kinds = item(itemId).fits, key = kinds.slice().sort().join(',');
+  const kinds = item(itemId).fits, key = scene + ':' + kinds.slice().sort().join(',');
   const hit = glowCache.get(key); if (hit) return hit;
   const ok = new Uint8Array(SW * SH); for (let i = 0; i < ok.length; i++) { const v = surf[i]; ok[i] = v && kinds.includes(SURFACES[v][1]) ? 1 : 0; }
   // the edge: allowed pixels with a neighbour that isn't, thickened to a 2px line

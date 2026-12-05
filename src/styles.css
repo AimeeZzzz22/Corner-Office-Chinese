@@ -2066,3 +2066,9 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .cal-log { display: grid; gap: 4px; } .cal-log div { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; font-size: 13px; background: var(--highlight); border-radius: 8px; padding: 5px 10px; }
 .cal-log span, .cal-log em { color: var(--muted); font-style: normal; white-space: nowrap; } .cal-log b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 8px; background: var(--soft); border-radius: 8px; }
+/* the laptop on the home desk */
+.home-pc { width: min(400px, 92vw); padding: 18px 20px 20px; display: grid; gap: 10px; animation: arFade .2s ease-out; }
+.home-pc-apps { display: grid; gap: 6px; }
+.home-pc-apps .opt b { display: flex; align-items: center; gap: 6px; }
+.home-pc-n { font-style: normal; font-size: 11px; background: var(--primary-d, #c0594a); color: #fff; border-radius: 9px; padding: 0 6px; line-height: 17px; }
+.home-desk { position: absolute; inset: 0; z-index: 40; }

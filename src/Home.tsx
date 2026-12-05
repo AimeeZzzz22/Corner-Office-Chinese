@@ -149,3 +149,21 @@ export function CalendarCard({ s, close }: { s: Save; close: () => void }) {
     </div></div>
   );
 }
+
+// the laptop on the home desk: only things for life at home (work orders and Chat stay at the office)
+export function HomePc({ packs, open, close }: { packs: number; open: (what: 'shop' | 'blind' | 'study' | 'read' | 'cal') => void; close: () => void }) {
+  const go = (w: Parameters<typeof open>[0]) => { play('ui_tap', 0.4); open(w); };
+  return (
+    <div className="home-shade" onClick={close}><div className="card home-pc" onClick={(e) => e.stopPropagation()}>
+      <div className="between"><div className="pix h1">{t('Laptop', '笔记本电脑')}</div><button className="bb-x" onClick={() => { play('ui_tap', 0.4); close(); }} aria-label={t('Close', '关闭')}>✕</button></div>
+      <div className="sub">{t('No work orders here. Home is for your own things.', '这里没有工作单。在家就做自己的事。')}</div>
+      <div className="home-pc-apps">
+        <button className="opt" onClick={() => go('shop')}><b>🛒 {t('Shop', '网店')}</b><span>{t('Things for your desks', '给书桌和工位买点东西')}</span></button>
+        <button className="opt" onClick={() => go('blind')}><b>🎁 {t('Blind packs', '盲包')}{packs > 0 && <i className="home-pc-n">{packs}</i>}</b><span>{packs > 0 ? t('A pack is ready to open', '有盲包可以拆') : t('Fill the piggy bank to earn one', '存钱罐满了就有一个')}</span></button>
+        <button className="opt" onClick={() => go('study')}><b>📖 {ACTS.study.title}</b><span>{t('Focus time for yourself', '给自己的专注时间')}</span></button>
+        <button className="opt" onClick={() => go('read')}><b>📚 {ACTS.read.title}</b><span>{t('Read for a while', '安安静静看会儿书')}</span></button>
+        <button className="opt" onClick={() => go('cal')}><b>📅 {t('Workout calendar', '健身日历')}</b><span>{t('The days you moved', '看看哪天动过')}</span></button>
+      </div>
+    </div></div>
+  );
+}
