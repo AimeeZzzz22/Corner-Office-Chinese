@@ -82,7 +82,7 @@ function readProfile(pics: Pics, id: string) {
   }
   if (pts.length) setProfile(id, { pts, pad: 1 - low / h, glow });
 }
-function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { scene?: Scene; lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string; bad?: boolean } | null; glow?: HTMLCanvasElement | null } = {}) {
+function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: HTMLCanvasElement | null, t: number, opts: { scene?: Scene; pcGlow?: boolean; lifted?: string | null; walk?: boolean; treats?: string[]; preview?: { id: string; sl: string; bad?: boolean } | null; glow?: HTMLCanvasElement | null } = {}) {
   // start every frame from a clean slate: a mirror or flat-lay left switched on (say a frame cut short while pictures
   // load) would otherwise build up and slide the whole desk off to one side
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
@@ -103,7 +103,11 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
     // drawn back to front; the top shelf is all behind the monitor, and what's stuck on the monitor goes right after it
     .map((e) => ({ ...e, z: e.kind === 'monitor' ? 388.5 : e.kind === 'upper' ? Math.min(e.at[1], 388) : e.at[1] })).sort((a, b) => a.z - b.z);
   // the monitor stands in the desk's corner: things on the top shelf behind it are drawn first, then it goes over them
-  let monDone = false; const mon = () => { if (monDone) return; monDone = true; if (home) { if (pics.laptop.complete) x.drawImage(pics.laptop, 524, 288); return; } x.save(); x.globalAlpha = 1; x.filter = 'none';
+  let monDone = false; const mon = () => { if (monDone) return; monDone = true; if (home) { if (pics.laptop.complete) x.drawImage(pics.laptop, 492, 240);
+    // the laptop's screen breathes a soft light while it can be clicked: drawn here, under the character's head
+    if (opts.pcGlow) { x.save(); const a = 0.35 + 0.35 * Math.sin(t * 2.8) ** 2; x.strokeStyle = `rgba(170,220,255,${a})`; x.lineWidth = 6; x.shadowColor = 'rgba(150,210,255,0.9)'; x.shadowBlur = 18;
+      x.beginPath(); x.roundRect(510, 238, 264, 192, 10); x.stroke(); x.restore(); }
+    return; } x.save(); x.globalAlpha = 1; x.filter = 'none';
     if (rz) { const it = item(rz.id), tu = tuneOf(rz.id, 'riser'), [ax, ay] = drawAt(rz.id, 'riser'), bw = it.box[2] * tu.k, bh = it.box[3] * tu.k;   // the riser, then the monitor on it
       if (it.src && pics.atlas.complete) { if (tu.flip) { x.translate(ax * 2, 0); x.scale(-1, 1); } x.globalAlpha = opts.lifted === rz.id ? 0.25 : 1; x.drawImage(pics.atlas, it.src[0], it.src[1], it.src[2], it.src[3], ax - bw / 2, ay - bh, bw, bh); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; } }
     if (pics.mon.complete) x.drawImage(pics.mon, 584, 292 - (rz && opts.lifted !== rz.id ? rz.lift : 0)); x.restore(); };
@@ -181,7 +185,9 @@ function drawDesk(x: CanvasRenderingContext2D, pics: Pics, place: Place, sheet: 
   if (pics.pet.complete) x.drawImage(pics.pet, (Math.floor(t * 2) % 2) * 16, 0, 16, 20, home ? 1072 : 116 * 4, home ? 448 : 167 * 4, 64, 80);   // at home it sits on the right of the desk
   // the character from behind, sitting in the chair: drawn a bit bigger, and only the head and shoulders show above the
   // chair back (the rest of the body is left out, so no legs poke out under or beside the chair)
-  if (sheet) x.drawImage(sheet, (DIR_COL.back + (opts.walk ? Math.floor(t * 4) % 6 : 0)) * 16, CHAR_ROW0, 16, CHAR_ROWS, 640 - 8 * CHAR_K, CHAR_TOP, 16 * CHAR_K, CHAR_ROWS * CHAR_K);
+  // (at home the camera is closer, so the character is drawn bigger)
+  const ck = home ? 8 : CHAR_K, ctop = home ? 350 : CHAR_TOP;
+  if (sheet) x.drawImage(sheet, (DIR_COL.back + (opts.walk ? Math.floor(t * 4) % 6 : 0)) * 16, CHAR_ROW0, 16, CHAR_ROWS, 640 - 8 * ck, ctop, 16 * ck, CHAR_ROWS * ck);
   const fr = home ? pics.hfront : pics.front; if (fr.complete) x.drawImage(fr, 0, 0);
 }
 
@@ -250,10 +256,10 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
   const live = mode !== 'still';
   useEffect(() => { loadSurfaces(A + (home ? 'ob/home/surfaces.png' : 'ob/starter/surfaces.png'), where); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const glow = useMemo(() => (held?.dragging && freeKinds(held.id) ? surfGlow(held.id) : null), [held?.id, held?.dragging]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const st = useRef({ place, held, sheet, glow, treats: home ? [] : treatsToday(s.treats).have }); st.current = { place, held, sheet, glow, treats: home ? [] : treatsToday(s.treats).have };
+  const st = useRef({ place, held, sheet, glow, mode, typing, treats: home ? [] : treatsToday(s.treats).have }); st.current = { place, held, sheet, glow, mode, typing, treats: home ? [] : treatsToday(s.treats).have };
   useEffect(() => {
     const cv = ref.current!, x = cv.getContext('2d')!; x.imageSmoothingEnabled = false; let raf = 0; const t0 = performance.now();
-    const draw = (now: number) => { const { place, held, sheet, treats, glow } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { scene: where, walk: typing, lifted: held?.dragging ? held.id : null, treats, glow, preview: held?.dragging && held.show ? { id: held.id, sl: held.show, bad: !held.cand } : null }); raf = requestAnimationFrame(draw); };
+    const draw = (now: number) => { const { place, held, sheet, treats, glow, mode, typing } = st.current; drawDesk(x, pics, place, sheet, (now - t0) / 1000, { scene: where, pcGlow: home && mode === 'desk', walk: typing, lifted: held?.dragging ? held.id : null, treats, glow, preview: held?.dragging && held.show ? { id: held.id, sl: held.show, bad: !held.cand } : null }); raf = requestAnimationFrame(draw); };
     raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, []);
 
@@ -338,7 +344,7 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); setPetOpen(true); }} aria-label={t('Your pet', '你的宠物')} />}
         {hearts > 0 && <span key={hearts} className="pet-hearts" style={home ? pct(1104, 444) : pct(496, 662)}><i>❤️</i><i>❤️</i><i>❤️</i></span>}
         {/* your computer: click it to use it */}
-        {mode === 'desk' && home && <button className="pc-hot" style={{ ...pct(544, 290), width: `${(192 / W) * 100}%`, height: `${(110 / H) * 100}%` }}
+        {mode === 'desk' && home && <button className="pc-hot quiet" style={{ ...pct(512, 240), width: `${(260 / W) * 100}%`, height: `${(110 / H) * 100}%` }}
           onPointerDown={(e) => e.stopPropagation()} onClick={() => { tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Computer', '电脑')}</span></button>}
         {mode === 'desk' && !home && <button className="pc-hot" style={{ ...pct(585, 288 - (riserLift(place)?.lift ?? 0)), width: `${(110 / W) * 100}%`, height: `${(98 / H) * 100}%` }}
           onPointerDown={(e) => { e.stopPropagation(); const [dx, dy] = toDesk(e.clientX, e.clientY), h = hitItem(dx, dy); if (h && slot(h.sl).kind === 'monitor') { stuckRef.current = true; down(e); } else stuckRef.current = false; }} onClick={() => { if (stuckRef.current) return; tap(); openPc?.(); }} aria-label={t('Use the computer', '用电脑')}><span>{t('Tasklet', '任务夹')}</span>{(() => { const c = s.chat.filter((m) => m.from !== 'me' && m.id > s.chatSeen).length, n = s.notes.length + c; return n > 0 && <i className="pc-mailflag"><b>{c ? '💬' : '✉'}</b>{n}</i>; })()}</button>}

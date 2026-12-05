@@ -92,16 +92,16 @@ def lamp():
 
 def laptop():
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    fill(d, (136, 72, 184, 106), 'bezel')
-    fill(d, (138, 74, 182, 104), 'scr'); fill(d, (138, 74, 182, 84), 'scrL')
-    d.polygon([(138, 104), (160, 92), (182, 100), (182, 104)], fill='#7cc39a')       # wallpaper: soft hills
-    d.polygon([(138, 104), (138, 98), (150, 94), (170, 104)], fill='#6ab38a')
-    fill(d, (172, 77, 178, 80), '#ffffff')                                            # a little cloud
+    fill(d, (128, 60, 192, 106), 'bezel')
+    fill(d, (130, 62, 190, 104), 'scr'); fill(d, (130, 62, 190, 76), 'scrL')
+    d.polygon([(130, 104), (160, 88), (190, 98), (190, 104)], fill='#7cc39a')       # wallpaper: soft hills
+    d.polygon([(130, 104), (130, 96), (146, 91), (172, 104)], fill='#6ab38a')
+    fill(d, (178, 66, 186, 69), '#ffffff'); fill(d, (180, 65, 184, 65), '#ffffff')    # a little cloud
     fill(d, (159, 105, 161, 105), 'lapD')
-    fill(d, (134, 107, 186, 107), 'lapD')
-    d.polygon([(134, 108), (186, 108), (189, 116), (131, 116)], fill=C['lap'])
-    for y in (110, 112, 114): fill(d, (138, y, 182, y), 'lapK')
-    fill(d, (131, 117, 189, 118), 'lapD')
+    fill(d, (126, 107, 194, 107), 'lapD')
+    d.polygon([(126, 108), (194, 108), (197, 117), (123, 117)], fill=C['lap'])
+    for y in (110, 112, 114): fill(d, (131, y, 189, y), 'lapK')
+    fill(d, (123, 118, 197, 119), 'lapD')
     return im
 
 # the desk chair in front (grey, like the home map's), drawn over the character's back: in front of the desk edge,
@@ -109,24 +109,24 @@ def laptop():
 def chair():
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     o, f, l = '#3d4450', '#8e9aa8', '#a9b4c0'
-    d.rounded_rectangle((141, 119, 179, 168), radius=5, fill=o)
-    d.rounded_rectangle((143, 121, 177, 166), radius=4, fill=f)
-    for y in range(126, 164, 5): fill(d, (147, y, 173, y), l)
-    fill(d, (145, 122, 146, 164), l)
-    fill(d, (135, 166, 185, 173), o); fill(d, (137, 167, 183, 171), f); fill(d, (137, 167, 183, 167), l)   # the seat's back edge
-    fill(d, (157, 174, 163, 188), o); fill(d, (159, 174, 160, 187), l)
-    d.line([(160, 189), (140, 196)], fill=o, width=3); d.line([(160, 189), (180, 196)], fill=o, width=3); fill(d, (158, 189, 162, 197), o)
-    for x in (138, 180, 159): fill(d, (x - 1, 197, x + 2, 199), o)
+    d.rounded_rectangle((137, 123, 183, 171), radius=6, fill=o)
+    d.rounded_rectangle((139, 125, 181, 169), radius=5, fill=f)
+    for y in range(130, 167, 5): fill(d, (144, y, 176, y), l)
+    fill(d, (141, 126, 142, 167), l)
+    fill(d, (131, 169, 189, 176), o); fill(d, (133, 170, 187, 174), f); fill(d, (133, 170, 187, 170), l)   # the seat's back edge
+    fill(d, (157, 177, 163, 189), o); fill(d, (159, 177, 160, 188), l)
+    d.line([(160, 190), (138, 197)], fill=o, width=3); d.line([(160, 190), (182, 197)], fill=o, width=3); fill(d, (158, 190, 162, 198), o)
+    for x in (136, 182, 159): fill(d, (x - 1, 198, x + 2, 200), o)
     return im
 
 # where things may stand: the surface numbers of SURFACES in src/deskSlots.ts
 #   1 desk-l, 2 desk-r, 3 upper-l (windowsill), 4 upper-r (windowsill), 5 shelf-lt, 7 shelf-rt
 def surfaces():
     im = Image.new('RGB', (W, H), (0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rectangle((16, 113, 133, 146), fill=(1, 0, 0))
-    d.rectangle((190, 113, 252, 146), fill=(2, 0, 0))
-    d.rectangle((107, 80, 135, 86), fill=(3, 0, 0))
-    d.rectangle((186, 80, 213, 86), fill=(4, 0, 0))
+    d.rectangle((16, 113, 122, 146), fill=(1, 0, 0))
+    d.rectangle((198, 113, 252, 146), fill=(2, 0, 0))
+    d.rectangle((107, 80, 122, 86), fill=(3, 0, 0))
+    d.rectangle((198, 80, 213, 86), fill=(4, 0, 0))
     d.rectangle((13, 39, 79, 46), fill=(5, 0, 0))
     d.rectangle((241, 39, 307, 46), fill=(7, 0, 0))
     return im

@@ -2079,3 +2079,4 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .pc.laptop .pc-bezel { background: #262b35; border-radius: 18px 18px 6px 6px; box-shadow: 0 0 0 3px #1b1f27, 0 14px 30px rgba(0,0,0,.35); }
 .pc.laptop .pc-stand { width: 1080px; height: 24px; background: linear-gradient(#d3d7df, #9aa0ac); clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%); border-radius: 0 0 12px 12px; box-shadow: inset 0 3px 0 #6d7380; }
 .pc-body.team-only { grid-template-columns: 1fr; }
+.pc-hot.quiet::before { display: none; }
