@@ -27,8 +27,9 @@ import { ChatMsg, MEET_CHOICES, checkLate, clockIn, fmtClock, minsNow, rulesOf, 
 import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
 import { THANKS } from './stories';
-import { AnalyticsAsk, DailyAsk, FeedbackBox, VERSION, askTonight, copySave, dayNo } from './Feedback';
+import { AnalyticsAsk, DailyAsk, FeedbackBox, ImportBox, VERSION, askTonight, copySave, dayNo } from './Feedback';
 import { privateWords, startAnalytics, track } from './analytics';
+import { askNotify, canNotify, notifyBlocked, setNotifyOn, timesUp } from './notify';
 import PetCard from './PetCard';
 import { tierOf } from './pet';
 import { ACTS, ActSheet, CalendarCard, FridgeCard, HomeTimer, workoutDaysIn, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
@@ -104,6 +105,8 @@ export default function App() {
   useEffect(() => { startAnalytics(s.analytics, { company: s.company, day: dayNo(s) }); if (s.analytics) track('app_open', { phase: s.phase, day: dayNo(s), onboarding: s.guide >= 0 || !s.lookDone }); }, [s.analytics]);
   useEffect(() => { if (s.guide >= 0) track('guide_step', { i: s.guide, step: STEPS[s.guide]?.id ?? '' }); else if (s.lookDone) track('guide_end', {}); }, [s.guide]);
   useEffect(() => { track('phase', { phase: s.phase }); }, [s.phase]);
+  useEffect(() => { setNotifyOn(s.notify); }, [s.notify]);
+  const [importOpen, setImportOpen] = useState(false);
   const [fbOpen, setFbOpen] = useState(false); const [saveCopied, setSaveCopied] = useState<'' | 'ok' | 'fail'>('');   // weekends: 0–2 coworkers doing overtime
   // welcome back: after 6 hours or more away, a little card of what happened meanwhile (only good news, never a penalty)
   const [away] = useState(() => (s.lookDone && s.guide < 0 && ['free', 'desk'].includes(s.phase) && Date.now() - s.lastSeen > 6 * 36e5 ? s.lastSeen : 0));
@@ -290,7 +293,7 @@ export default function App() {
     if (s.phase !== 'work' || !s.order) return;
     const speed = s.fast ? 60 : 1;
     document.title = `${mmss(left * speed)} · ${t('Corner Office', '角落办公室')}`;
-    if (left <= 0) { play('times_up', 0.5); up({ phase: 'timesup' }); }
+    if (left <= 0) { play('times_up', 0.5); timesUp(s.order.jobTitle); up({ phase: 'timesup' }); }
   }, [left, s.phase, s.order, s.fast, up]);
 
   const tap = () => play('ui_tap', 0.4);
@@ -372,7 +375,7 @@ export default function App() {
   const inOffice = s.phase === 'free' || s.phase === 'tray' || (s.phase === 'focus' && !fromDesk) || s.phase === 'tour';
 
   return (
-    <div className={`stage co-${s.company}`} ref={stage}>
+    <div className={`stage co-${s.company}${s.textSize ? ' ts-1' : ''}`} ref={stage}>
       {inOffice && s.phase === 'free' && bdays.length > 0 && <div className="bday-ribbon">🎂 {ZH ? `今天是${bdays.map((id) => COWORKERS[id].name).join('和')}的生日！` : `Today is ${bdays.map((id) => COWORKERS[id].name).join(' and ')}'s birthday!`}<small>{t(' An order for them counts double for friendship.', ' 今天帮TA接单，友情加倍。')}</small></div>}
       {inOffice && <Office key={`${s.company}|${crew.join(',')}`} co={crew.length === co.people.length ? co : { ...co, people: crew }} onCoworker={onCoworker} frozen={s.phase !== 'free' || !!spot || !!shop} menu={menu} startAt={backAt} goDesk={goDesk} goBoss={goBoss} onBoss={() => { if (meetWalk) { play('ui_tap', 0.5); setMeet(meetWalk); setMeetWalk(null); } }} extras={{ fridge: !!s.fridge.item && s.fridge.day === new Date().toDateString(), surprise: s.surprise === 'waiting', game: gameUnlocked(s), deco }} onSpot={(k) => { play('ui_tap', 0.5); setMenu(null); setSpot(k); }} onPc={() => { play('ui_tap', 0.5); setMenu(null); up({ phase: 'desk' }); }} editing={editing} labels={myLabels} onLabels={onLabels} playerSheet={sheet} tour={stopZone ? { zone: stopZone, stop: s.tourStop } : null} onTourArrive={setTourReady} clockScale={s.fast ? 60 : 1} />}
       {s.phase === 'house' && <Office key="home" co={HOME} onCoworker={noop} startAt={s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.stand : undefined} frozen={seated || !!actOpen || !!s.homeTask || fridgeOpen || !!s.sleep || !!showerUntil || !!toiletUntil || !!eating} menu={null}
@@ -418,11 +421,15 @@ export default function App() {
           <label className="sub-opt"><input type="checkbox" checked={s.chimeOnly} disabled={!s.sound} onChange={(e) => up({ chimeOnly: e.target.checked })} /> {t("Only a chime when time's up", '只在时间到时响一声')}</label>
           <label className="music-row"><input type="checkbox" checked={s.music} onChange={(e) => up({ music: e.target.checked })} /> {t('Music', '背景音乐')}
             <input type="range" min={0} max={1} step={0.05} value={s.musicVol} disabled={!s.music} onChange={(e) => up({ musicVol: +e.target.value })} aria-label={t('Music volume', '音乐音量')} /></label>
+          {canNotify() && <label><input type="checkbox" checked={s.notify} onChange={async (e) => { const want = e.target.checked; up({ notify: want && (await askNotify()) }); }} /> {t("Notify me when time's up (if the game is in the background)", '时间到时发系统通知（游戏在后台时）')}</label>}
+          {s.notify === false && notifyBlocked() && <div className="set-note">{t('Notifications are blocked for this site. Allow them in your browser\'s site settings first.', '浏览器把这个网站的通知关掉了，要先在浏览器的网站设置里允许通知。')}</div>}
+          <div className="text-size"><span>{t('Text size', '文字大小')}</span>{[t('Normal', '标准'), t('Large', '大')].map((lb, i) => <button key={i} className={s.textSize === i ? 'chip on' : 'chip'} onClick={() => { tap(); up({ textSize: i as 0 | 1 | 2 }); }}>{lb}</button>)}</div>
           {(s.phase === 'free' || s.phase === 'desk') && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ guide: 0, tipsSeen: [] }); }}>{t('Replay the first-day guide', '重看新手引导')}</button>}
           <div className="set-h">{t('Help & feedback', '帮助与反馈')}</div>
           <button className="btn ghost" onClick={() => { tap(); setSettings(false); setFbOpen(true); }}>{t('Send feedback', '反馈 / 报告问题')}</button>
           <button className="btn ghost" onClick={async () => { tap(); setSaveCopied((await copySave(s)) ? 'ok' : 'fail'); track('save_copied', {}); }}>{t('Copy my save (for bug reports)', '复制存档（报告 bug 时用）')}</button>
           {saveCopied && <div className="set-note">{saveCopied === 'ok' ? t('Copied. Paste it into your message along with the bug.', '已复制，和 bug 描述一起发过去就好。') : t("Couldn't copy here. Try another browser.", '这里没法复制，换个浏览器试试。')}</div>}
+          <button className="btn ghost" onClick={() => { tap(); setSettings(false); setImportOpen(true); }}>{t('Import a save', '导入存档')}</button>
           <div className="set-h">{t('Privacy', '隐私')}</div>
           <label><input type="checkbox" checked={!!s.analytics} onChange={(e) => up({ analytics: e.target.checked })} /> {t('Help improve the game (anonymous)', '帮忙改进游戏（匿名记录操作）')}</label>
           <div className="set-ver">{VERSION}</div>
@@ -633,6 +640,7 @@ export default function App() {
           <button className="btn primary" onClick={() => { tap(); setWelcomeBack(false); }}>{t("Let's go", '开始吧')}</button>
         </div></div>; })()}
       {fbOpen && <FeedbackBox s={s} close={() => setFbOpen(false)} />}
+      {importOpen && <ImportBox close={() => setImportOpen(false)} />}
       {s.analytics === null && (s.phase === 'booth' || (s.lookDone && s.guide < 0 && (s.phase === 'free' || s.phase === 'desk') && !spot && !shop && !menu && !pcOpen && !welcomeBack)) && <AnalyticsAsk s={s} answer={(yes) => up({ analytics: yes })} />}
       {askTonight(s) && !seated && !actOpen && !s.homeTask && !s.sleep && !fbOpen && !settings && <DailyAsk s={s} answer={(a, note) => { track('checkin', { answer: a, wroteNote: !!note, day: dayNo(s) }); up({ checkins: [...s.checkins, { day: new Date().toDateString(), a, note }].slice(-60) }); }} />}
       {week && <WeekJournal s={s} name={name} start={week.start} sample={week.sample} close={() => setWeek(null)} />}

@@ -2263,3 +2263,10 @@ button.mg2-pill { cursor: pointer; } button.mg2-pill:disabled { cursor: default;
 .ask-opts .chip { font-size: 16px; padding: 8px 18px; }
 .ask-panel textarea { width: 100%; box-sizing: border-box; resize: none; font-family: inherit; font-size: 14px; padding: 8px 10px; }
 .ask-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.fb-bad { font-size: 13px; color: #b0442c; font-weight: 600; line-height: 1.5; }
+.settings .text-size { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.settings .text-size > span { margin-right: 4px; }
+.settings .text-size .chip { padding: 4px 12px; font-size: 13px; }
+
+/* text size: panels, cards and the guide's bubble grow as a whole (text and spacing together), so nothing overflows */
+.ts-1 .card:not(.card .card), .ts-1 .settings-btn, .ts-1 .new-order { zoom: 1.08; }

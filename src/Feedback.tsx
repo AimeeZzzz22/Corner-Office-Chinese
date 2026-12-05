@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { COMPANIES } from './data';
 import { ZH, t } from './lang';
-import { Save } from './state';
+import { Save, importSave } from './state';
 import { Head } from './ui';
 import { play } from './sfx';
 import { track } from './analytics';
@@ -87,6 +87,25 @@ export function AnalyticsAsk({ s, answer }: { s: Save; answer: (yes: boolean) =>
       <div className="between foot">
         <button className="btn ghost" onClick={() => answer(false)}>{t('No thanks', '不用了')}</button>
         <button className="btn primary" onClick={() => { play('ui_tap', 0.4); answer(true); }}>{t('Sure, happy to help', '好，帮你一下')}</button>
+      </div>
+    </div></div>
+  );
+}
+
+// Settings → Import a save: paste what "Copy my save" gave you (on another computer or browser), check, then load it
+export function ImportBox({ close }: { close: () => void }) {
+  const [text, setText] = useState(''); const [sure, setSure] = useState(false); const [bad, setBad] = useState(false);
+  const go = () => { if (!importSave(text)) { setBad(true); setSure(false); return; } track('save_imported', {}); location.reload(); };
+  return (
+    <div className="dim" onClick={close}><div className="card panel fb-panel" onClick={(e) => e.stopPropagation()}>
+      <div className="h1 pix">{t('Import a save', '导入存档')}</div>
+      <p className="sub">{t('Paste a save you copied with "Copy my save" (from another computer or browser). It replaces the progress here.', '把用「复制存档」复制的内容粘贴进来（比如从另一台电脑或另一个浏览器），会替换掉这里现在的进度。')}</p>
+      <textarea className="field fb-text" rows={6} autoFocus value={text} onChange={(e) => { setText(e.target.value); setBad(false); setSure(false); }} placeholder={t('Paste the save here', '在这里粘贴存档')} />
+      {bad && <div className="fb-bad">{t("That doesn't look like a Corner Office save. Copy it again and paste the whole thing.", '这看起来不是 Corner Office 的存档。重新复制一次，把全部内容粘贴进来。')}</div>}
+      {sure && <div className="fb-bad">{t('Your current progress here will be replaced. Press again to load the save.', '这里现在的进度会被替换掉。再点一次就导入。')}</div>}
+      <div className="between foot">
+        <button className="btn ghost" onClick={close}>{t('Cancel', '取消')}</button>
+        <button className="btn primary" disabled={!text.trim()} onClick={() => { play('ui_tap', 0.4); if (sure) go(); else setSure(true); }}>{sure ? t('Replace and load', '替换并导入') : t('Load this save', '导入这个存档')}</button>
       </div>
     </div></div>
   );

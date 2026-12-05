@@ -54,6 +54,8 @@ export interface Save {
   desk: string[];     // starter gifts already unwrapped
   place: Record<string, string | null>;
   placeHome: Record<string, string | null>;
+  notify: boolean;   // a system notification when time's up and the game is in the background
+  textSize: 0 | 1 | 2;   // bigger panels and text: 0 normal, 1 large, 2 larger
   analytics: boolean | null;   // playtest analytics: null = not asked yet, true = the player said yes
   checkins: { day: string; a: 0 | 1 | 2 | null; note: string }[];   // the evening question for testers: did it feel like company today?
   homeDeskV: number;   // 2: the home desk is the corner one (spots from the first, front-on desk don't fit it)   // things set out on the home desk (each thing is at home or at the office, never both)
@@ -86,7 +88,7 @@ export const fresh = (): Save => {
   const company: CompanyId = Math.random() < 0.5 ? 'stitchlight' : 'moonpuff';      // the offer letter comes from a random company
   return { v: 1, name: '', coins: 0, xp: 0, company, hearts: zero(), ordersDone: zero(), tray: newTray(company), picked: null, order: null, result: null, phase: 'offer', fast: false, sound: true, music: true, musicVol: 0.6, labelsBy: {},
     look: { ...DEFAULT_LOOK }, pet: 'orange_cat', birthday: null, badgeNo: `${String(Math.floor(Math.random() * 9000) + 1000)}`, vibe: null, vibeDraws: 0,
-    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, placeHome: {}, homeDeskV: 2, checkins: [], analytics: null, games: { plays: 0, best: 0, intro: false }, chimeOnly: false, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
+    quiz: { focus: null, sound: null, reminders: null }, tourStop: 0, firstOrder: true, lookDone: false, history: [], desk: [], place: {}, placeHome: {}, homeDeskV: 2, checkins: [], analytics: null, notify: false, textSize: 0, games: { plays: 0, best: 0, intro: false }, chimeOnly: false, blind: { mins: 0, ready: 0, day: '', earned: 0 }, pack: {}, treats: { day: '', have: [], used: [] }, fridge: { day: '', item: null, fortune: 0 }, surprise: 'none', notes: [], mailbox: [], payWeek: '', started: Date.now(), recapWeek: '', finds: [], sinceSecret: 0, sparkles: 0, setsClaimed: [], plantDays: 0, plantLast: '', lastSeen: Date.now(), bdayYear: 0, day1: '', clock: {}, lateSent: '', reviewWeek: '', chat: [], chatSeen: 0, goal: null, meets: 0, guide: -1, tipsSeen: [], homeTask: null, homeLog: [], meal: null, snack: null, sleep: null, rested: '', lamps: [true, true, true, true], petWear: [], petNick: '', petLove: 0, petTierSeen: 0, petCare: null, petToysSeen: [] };
 };
 
 const KEY = ZH ? 'corner-office-demo-v1-zh' : 'corner-office-demo-v1';   // both sites share one origin on GitHub Pages
@@ -104,7 +106,7 @@ export function load(): Save {
       // saves from before the desk phone was a gift: it was already on the desk
       if (out.desk.includes('piggy') && !out.desk.includes('phone') && out.phase !== 'gifts') out.desk = [...out.desk, 'phone'];
       // unwrapped things with no spot yet go to their home spot
-      out.checkins = s.checkins ?? []; out.analytics = s.analytics ?? null;
+      out.checkins = s.checkins ?? []; out.analytics = s.analytics ?? null; out.notify = !!s.notify; out.textSize = s.textSize ?? 0;
       out.place = { ...(s.place ?? {}) }; out.placeHome = { ...(s.placeHome ?? {}) }; if (s.homeDeskV !== 2) { out.placeHome = {}; out.desk = out.desk.filter((d) => d !== 'home_lamp'); out.homeDeskV = 2; }   // the home desk changed shape: what was on it goes back in the backpack for (const d of out.desk) if (!(d in out.place) && !out.placeHome[d]) out.place[d] = freeSlot(d, out.place);
       // saves from before the welcome gift: anyone already past onboarding has it waiting
       if (typeof s.guide !== 'number') out.guide = -1;
@@ -141,6 +143,10 @@ export function load(): Save {
   return fresh();
 }
 export function store(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ } }
+// Settings → Import a save: accepts what "Copy my save" produced (or a bare save), then the page reloads into it
+export function importSave(text: string): boolean {
+  try { const j = JSON.parse(text.trim()); const sv = j && j.save ? j.save : j; if (!sv || sv.v !== 1 || !sv.company) return false; localStorage.setItem(KEY, JSON.stringify(sv)); return true; } catch { return false; }
+}
 export function wipe() { try { localStorage.removeItem(KEY); } catch { /* storage unavailable */ } }
 
 // "Suits you" on an order length: learned from what you actually finish, once there are 3 finished orders

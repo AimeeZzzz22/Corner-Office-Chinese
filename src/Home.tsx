@@ -1,5 +1,6 @@
 // At home, outside office hours (8:00 to 17:00): walk around the flat and do things that make you better at
 // your life rather than your job. They earn XP only: no coins, no friendship, no piggy-bank minutes.
+import { timesUp } from './notify';
 import { useEffect, useState } from 'react';
 import { ZH, t } from './lang';
 import { CLOSE_H, HomeAct, OPEN_H, pay, xpAt } from './data';
@@ -55,7 +56,7 @@ export function HomeTimer({ s, finish }: { s: Save; finish: (finished: boolean) 
   const [asking, setAsking] = useState(false);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, []);
   const left = task.endsAt - now, done = left <= 0, total = task.endsAt - task.startedAt;
-  useEffect(() => { if (done) play('times_up', 0.5); }, [done]);
+  useEffect(() => { if (done) { play('times_up', 0.5); timesUp(task.what); } }, [done]);
   const worked = Math.min(task.mins, Math.floor(((Math.min(now, task.endsAt) - task.startedAt) / total) * task.mins));
   const partial = Math.floor((homeXp(task.mins, s.xp) * worked) / task.mins);
   return (
