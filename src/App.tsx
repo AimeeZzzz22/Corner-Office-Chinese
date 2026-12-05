@@ -419,11 +419,12 @@ export default function App() {
           <label className="music-row"><input type="checkbox" checked={s.music} onChange={(e) => up({ music: e.target.checked })} /> {t('Music', '背景音乐')}
             <input type="range" min={0} max={1} step={0.05} value={s.musicVol} disabled={!s.music} onChange={(e) => up({ musicVol: +e.target.value })} aria-label={t('Music volume', '音乐音量')} /></label>
           {(s.phase === 'free' || s.phase === 'desk') && <button className="btn ghost" onClick={() => { tap(); setSettings(false); setMenu(null); up({ guide: 0, tipsSeen: [] }); }}>{t('Replay the first-day guide', '重看新手引导')}</button>}
-          <div className="set-h">{t('Demo test', '测试版')}</div>
-          <label><input type="checkbox" checked={!!s.analytics} onChange={(e) => up({ analytics: e.target.checked })} /> {t('Help improve the game (anonymous)', '帮忙改进游戏（匿名记录操作）')}</label>
+          <div className="set-h">{t('Help & feedback', '帮助与反馈')}</div>
           <button className="btn ghost" onClick={() => { tap(); setSettings(false); setFbOpen(true); }}>{t('Send feedback', '反馈 / 报告问题')}</button>
           <button className="btn ghost" onClick={async () => { tap(); setSaveCopied((await copySave(s)) ? 'ok' : 'fail'); track('save_copied', {}); }}>{t('Copy my save (for bug reports)', '复制存档（报告 bug 时用）')}</button>
           {saveCopied && <div className="set-note">{saveCopied === 'ok' ? t('Copied. Paste it into your message along with the bug.', '已复制，和 bug 描述一起发过去就好。') : t("Couldn't copy here. Try another browser.", '这里没法复制，换个浏览器试试。')}</div>}
+          <div className="set-h">{t('Privacy', '隐私')}</div>
+          <label><input type="checkbox" checked={!!s.analytics} onChange={(e) => up({ analytics: e.target.checked })} /> {t('Help improve the game (anonymous)', '帮忙改进游戏（匿名记录操作）')}</label>
           <div className="set-ver">{VERSION}</div>
           {DEV && <>
           <div className="set-h">{t('Test tools', '测试工具')}</div>
