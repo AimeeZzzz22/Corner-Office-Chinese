@@ -17,7 +17,7 @@ import { WEEK_MS, WeekJournal } from './Week';
 import { BIRTHDAY, Holiday, birthdayToday, holidayOn, isBirthday } from './holidays';
 import type { Note } from './state';
 import { Bakery, Fridge } from './Bakery';
-import MiniGame, { GameIntro, gameUnlocked } from './MiniGame';
+import MiniGame, { gameUnlocked } from './MiniGame';
 import { FORTUNES, FRIDGE, fridgeToday, treat, treatsToday } from './treats';
 import { Unwrap } from './Desk';
 import { SLOTS, STARTER, bbId, deskable, freeSlot, item as deskItem, WEARABLE, petSprite } from './deskSlots';
@@ -128,6 +128,7 @@ export default function App() {
   const [evening, setEvening] = useState(false);
   const [actOpen, setActOpen] = useState<HomeAct | null>(null);
   const [calOpen, setCalOpen] = useState(false);
+  const [gameRules, setGameRules] = useState(false);   // the mini-game opened from its first invite: straight to the rules
   const [seated, setSeated] = useState(false);   // sitting at the home desk (its close-up)
   const [homePc, setHomePc] = useState(false);   // the laptop on it
   useEffect(() => { if (s.phase !== 'house') { setSeated(false); setHomePc(false); } }, [s.phase]);   // the workout calendar on the bedroom wall
@@ -439,8 +440,8 @@ export default function App() {
       {s.phase === 'vibe' && <Vibe s={s} sheet={sheet} up={up} next={() => up({ phase: 'gifts', firstOrder: true })} />}
 
       {shop && <Shop s={s} up={up} tab={shop} close={() => setShop(null)} />}
-      {spot === 'game' && s.phase === 'free' && <MiniGame s={s} up={up} close={() => setSpot(null)} />}
-      {!spot && !shop && !menu && !meet && !meetWalk && s.phase === 'free' && s.guide < 0 && !tip && !s.games.intro && gameUnlocked(s) && <GameIntro s={s} play={() => { play('ui_tap', 0.5); up({ games: { ...s.games, intro: true } }); setSpot('game'); }} later={() => { play('ui_tap', 0.4); up({ games: { ...s.games, intro: true } }); }} />}
+      {spot === 'game' && s.phase === 'free' && <MiniGame s={s} up={up} start={gameRules ? 'howto' : 'offer'} close={() => { setSpot(null); setGameRules(false); }} />}
+      {!spot && !shop && !menu && !meet && !meetWalk && s.phase === 'free' && s.guide < 0 && !tip && !s.games.intro && gameUnlocked(s) && <MiniGame s={s} up={up} first close={() => up({ games: { ...s.games, intro: true } })} onPlay={() => { up({ games: { ...s.games, intro: true } }); setGameRules(true); setSpot('game'); }} />}
       {spot === 'food' && s.phase === 'free' && <Bakery s={s} up={up} close={() => setSpot(null)} />}
       {spot === 'fridge' && s.phase === 'free' && <Fridge s={s} up={up} close={() => setSpot(null)} />}
       {spot === 'surprise' && s.phase === 'free' && <Unwrap id="smile_mug" close={() => setSpot(null)} done={(toDesk) => { play('coin', 0.5); setSpot(null);
