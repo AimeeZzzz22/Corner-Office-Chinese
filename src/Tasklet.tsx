@@ -24,7 +24,10 @@ type Pick = NonNullable<Save['picked']>;
 // Tasklet holds the new work orders and everything the character has done. Close the app to get back to the
 // desktop; leave the computer to get back to the desk.
 type Tab = 'new' | 'past' | 'team';
-export default function Computer({ s, name, close, take, openShop, openMail, practice, upChat, openMeet }: { s: Save; name: string; close: () => void; take: (p: Pick) => void; openShop: (t: 'shop' | 'blind') => void; openMail: (n: Note, opened: boolean) => void; practice?: boolean; upChat: (p: Partial<Save>) => void; openMeet: (m: ChatMsg) => void }) {
+// home: the laptop on the home desk. The same system, minus Tasklet (no work orders at home); its desktop holds the
+// things you do for yourself instead.
+export type HomeApps = { study: () => void; read: () => void; cal: () => void; studyName: string; readName: string };
+export default function Computer({ s, name, close, take, openShop, openMail, practice, upChat, openMeet, home }: { s: Save; name: string; close: () => void; take: (p: Pick) => void; openShop: (t: 'shop' | 'blind') => void; openMail: (n: Note, opened: boolean) => void; practice?: boolean; upChat: (p: Partial<Save>) => void; openMeet: (m: ChatMsg) => void; home?: HomeApps }) {
   const [app, setAppRaw] = useState<Tab | 'mail' | 'chat' | null>(null);
   const setApp = (a: Tab | 'mail' | 'chat' | null) => { if (a === 'new') gEmit('tasklet'); setAppRaw(a); setMin(false); setZoomed(false); };
   // the window's controls: minimised = tucked into its dock icon (kept as it was); zoomed = filling the whole screen
@@ -42,18 +45,23 @@ export default function Computer({ s, name, close, take, openShop, openMail, pra
   const co = COMPANIES[s.company], os = s.company === 'stitchlight' ? tx('Stitch Desk', '织光桌面') : tx('PuffOS', '月芙系统');
   const clock = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return (
-    <div className="pc-dim">
-      <div className="pc">
+    <div className={`pc-dim${home ? ' at-home' : ''}`}>
+      <div className={`pc${home ? ' laptop' : ''}`}>
         <div className="pc-bezel">
           <div className="pc-screen" ref={winRef}>
-            <div className="pc-top"><span className="pix">{os}</span><span>{ZH ? `${name}的工位 · ${co.name}` : `${name}'s desk · ${co.name}`}</span><span>{clock}</span></div>
+            <div className="pc-top"><span className="pix">{os}</span><span>{home ? (ZH ? `${name}的笔记本 · 家` : `${name}'s laptop · Home`) : ZH ? `${name}的工位 · ${co.name}` : `${name}'s desk · ${co.name}`}</span><span>{clock}</span></div>
             <div className="pc-desktop">
-              <button className="pc-icon" onClick={() => { tap(); setApp('new'); }}>
+              {home ? <>
+                <button className="pc-icon" onClick={() => { tap(); home.study(); }}><span className="pc-icon-emo">📖</span><span>{home.studyName}</span></button>
+                <button className="pc-icon" onClick={() => { tap(); home.read(); }}><span className="pc-icon-emo">📚</span><span>{home.readName}</span></button>
+                <button className="pc-icon" onClick={() => { tap(); home.cal(); }}><span className="pc-icon-emo">📅</span><span>{tx('Workout calendar', '健身日历')}</span></button>
+              </> : <button className="pc-icon" onClick={() => { tap(); setApp('new'); }}>
                 <span className="pc-icon-img"><i /><i /><i /></span><span>{tx('Tasklet', '任务夹')}</span>{/* a number badge here is kept for later: messages from coworkers, not orders you haven't taken */}
-              </button>
+              </button>}
             </div>
             {app === 'chat' && <ChatApp s={s} name={name} chrome={chrome} up={upChat} openMeet={openMeet} />}
-            {app && app !== 'mail' && app !== 'chat' && <Tasklet key={app} s={s} name={name} tab0={app} practice={practice} chrome={chrome} take={take} />}
+            {home && app === 'team' && <TeamApp s={s} chrome={chrome} />}
+            {!home && app && app !== 'mail' && app !== 'chat' && <Tasklet key={app} s={s} name={name} tab0={app} practice={practice} chrome={chrome} take={take} />}
             {app === 'mail' && <MailApp s={s} name={name} open={openMail} chrome={chrome} />}
             <MagnifyDock open={(k) => (k === 'shop' || k === 'blind' ? openShop(k) : k === app && min ? setMin(false) : setApp(k as Tab | 'mail' | 'chat'))} apps={[
               { key: 'new', label: tx('Tasklet', '任务夹'), icon: '📥', bg: '#f6d37a', badge: s.tray.length },
@@ -63,12 +71,12 @@ export default function Computer({ s, name, close, take, openShop, openMail, pra
               { key: 'past', label: tx('Past orders', '历史工作单'), icon: '🗂', bg: '#b9c7f2' },
               { key: 'blind', label: tx('Blind packs', '盲包'), icon: '🎁', bg: '#d9c6f4', badge: ready },
               { key: 'shop', label: tx('Shop', '商店'), icon: '🛒', bg: '#f6b9cb' },
-            ].map((a) => ({ ...a, running: a.key === app }))} />
+            ].filter((a) => !home || !['new', 'past'].includes(a.key)).map((a) => ({ ...a, running: a.key === app }))} />
           </div>
         </div>
         <div className="pc-stand" />
       </div>
-      <button className="btn ghost pc-leave" onClick={() => { tap(); close(); }}>{tx('← Leave the computer', '← 离开电脑')}</button>
+      <button className="btn ghost pc-leave" onClick={() => { tap(); close(); }}>{home ? tx('← Close the laptop', '← 合上笔记本') : tx('← Leave the computer', '← 离开电脑')}</button>
     </div>
   );
 }
@@ -254,6 +262,18 @@ function ChatApp({ s, name, chrome, up, openMeet }: { s: Save; name: string; chr
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+// at home the coworkers list is an app of its own (at the office it's a tab of Tasklet)
+function TeamApp({ s, chrome }: { s: Save; chrome: Chrome }) {
+  return (
+    <div className={winCls(chrome)} style={winStyle(chrome)}>
+      <div className="pc-title" onDoubleClick={chrome.onTitle}>{chrome.dots}<b>{tx('Coworkers', '同事')}</b></div>
+      <div className="pc-body team-only"><div className="pc-main">
+        <div className="between"><div className="pc-h">{tx('Coworkers', '同事')}</div><span className="sub">{tx('Click a strip to open it', '点一条就能展开')}</span></div><TeamAccordion s={s} />
+      </div></div>
     </div>
   );
 }

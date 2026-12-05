@@ -72,6 +72,7 @@ export function setScene(sc: Scene) {
   scene = sc; SLOTS.splice(0, SLOTS.length, ...(sc === 'home' ? HOME_SLOTS : OFFICE_SLOTS)); surf = surfs[sc] ?? null;
 }
 /** can this thing go anywhere on the home desk? (a riser or the keycap can't) */
+export const HOME_LAMP_SPOT = 'desk-l@178,516';
 export const homeable = (id: string) => item(id).fits.some((k) => HOME_KINDS.includes(k));
 
 export interface DeskItem {
@@ -88,6 +89,8 @@ export const ITEMS: DeskItem[] = [
   { id: 'clipboard', name: t('Clipboard', '写字板'), line: t('For your plans and tiny to-do lists.', '用来写计划和小小的待办清单。'), box: [492, 428, 64, 36], fits: ['desk', 'shelf'], home: 'desk-l3' },
   { id: 'piggy', name: t('Glass piggy bank', '玻璃存钱罐'), line: t('It fills up with coins as you finish work orders.', '每完成一张工作单，它就会多装一些金币。'), box: [742, 412, 60, 48], fits: ['desk', 'shelf'], home: 'desk-r1' },
   { id: 'phone', name: t('Desk phone', '座机电话'), line: t('A classic desk phone. Very good for looking busy.', '一部经典座机。装忙的好帮手。'), box: [878, 496, 52, 32], fits: ['desk'], home: 'desk-r3' },
+  // the default lamp on the home desk (given the first time you sit there): move it, or swap it for a lamp from a pack
+  { id: 'home_lamp', name: t('Home desk lamp', '家里的台灯'), line: t('The black lamp from home. Swap it for any lamp you find.', '家里那盏黑色台灯。抽到别的灯也能换上。'), box: [120, 356, 116, 160], fits: ['desk', 'shelf'], home: '', starter: false },
   // the welcome surprise found in the office after onboarding
   { id: 'smile_mug', name: t('Smiley mug', '笑脸马克杯'), line: t('A coffee mug that is always happy to see you.', '一只每次见到你都很开心的咖啡杯。'), box: [432, 455, 44, 44], fits: ['desk', 'shelf'], home: 'desk-l2', starter: false },
 ];

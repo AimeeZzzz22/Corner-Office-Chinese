@@ -6,7 +6,7 @@ import { Host } from './Onboarding';
 import { Save } from './state';
 import { play } from './sfx';
 import { ALL_TREATS, treatsToday } from './treats';
-import { knownItem, SWAP_KINDS, setMonLift, ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, riserLift, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, setScene, homeable, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
+import { knownItem, SWAP_KINDS, setMonLift, ITEMS, SLOTS, STARTER, bbId, deskable, fits, freeSlot, item, slot, loadSurfaces, riserLift, findSpot, clash, feetOf, spotAt, spotUnder, foot, drawAt, hasProfile, setProfile, getProfile, isFree, surfGlow, freeKinds, defaultFits, setScene, homeable, HOME_LAMP_SPOT, WEARABLE, WEAR_NAMES, wearKey, petSprite, toggleWear } from './deskSlots';
 import { allFits, allTunes, fitsOverride, groupOf, onTune, ownTune, setFits, setTune, tuneOf } from './deskTune';
 import { loadItems } from './BlindBox';
 import PetCard from './PetCard';
@@ -49,8 +49,8 @@ function usePics(pet: string): Pics {
   if (!ref.current.pet.src.endsWith(`${pet}.png`)) ref.current.pet.src = `${A}ob/pets/${pet}.png`;
   return ref.current;
 }
-const isLamp = (id: string) => id === 'lamp' || id.startsWith('bb:lamp:');
-const BEAM_LAMPS = new Set(['lamp']);   // lamps that shine down (a shade over a bulb); the rest glow all round
+const isLamp = (id: string) => id === 'lamp' || id === 'home_lamp' || id.startsWith('bb:lamp:');
+const BEAM_LAMPS = new Set(['lamp', 'home_lamp']);   // lamps that shine down (a shade over a bulb); the rest glow all round
 // read a thing's outline from its picture: per column, the lowest drawn pixel (see deskSlots Profile)
 const profCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
 // spots that are set places (not free on a surface): you drop a thing onto one of them
@@ -243,7 +243,9 @@ export default function DeskView({ s, sheet, up, mode, openPc, leave, where = 'o
     // anything sitting somewhere it no longer fits (a picture that was on a shelf) moves to a spot it does fit, or back into the backpack
     setScene(where); const pl = { ...place }; let moved = false;
     for (const [id, sl] of Object.entries(pl)) if (sl && !fits(id, sl)) { pl[id] = null; pl[id] = freeSlot(id, pl); moved = true; }
-    if (miss.length || moved) up({ desk: [...s.desk, ...miss.map(bbId)], [key]: pl }); }).catch(() => {}); }, []);
+    // the first time at the home desk, its lamp is already standing there
+    const lamp = home && !s.desk.includes('home_lamp'); if (lamp) pl.home_lamp = HOME_LAMP_SPOT;
+    if (miss.length || moved || lamp) up({ desk: [...s.desk, ...miss.map(bbId), ...(lamp ? ['home_lamp'] : [])], [key]: pl }); }).catch(() => {}); }, []);
   const step = (from: number) => setTut((t) => (t === from ? from + 1 : t));
   const live = mode !== 'still';
   useEffect(() => { loadSurfaces(A + (home ? 'ob/home/surfaces.png' : 'ob/starter/surfaces.png'), where); }, []);   // eslint-disable-line react-hooks/exhaustive-deps

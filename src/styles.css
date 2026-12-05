@@ -2072,3 +2072,10 @@ html:lang(zh-CN) .bc-title { font-family: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiT
 .home-pc-apps .opt b { display: flex; align-items: center; gap: 6px; }
 .home-pc-n { font-style: normal; font-size: 11px; background: var(--primary-d, #c0594a); color: #fff; border-radius: 9px; padding: 0 6px; line-height: 17px; }
 .home-desk { position: absolute; inset: 0; z-index: 40; }
+/* the home laptop: the office computer's system, in a laptop body */
+.pc-dim.at-home { z-index: 40; }
+.pc-icon-emo { width: 58px; height: 58px; border-radius: 14px; background: #fff7e8; border: 3px solid #3a2a2a; display: grid; place-items: center; font-size: 30px; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
+.pc-icon > span:last-child { overflow-wrap: anywhere; text-align: center; }
+.pc.laptop .pc-bezel { background: #262b35; border-radius: 18px 18px 6px 6px; box-shadow: 0 0 0 3px #1b1f27, 0 14px 30px rgba(0,0,0,.35); }
+.pc.laptop .pc-stand { width: 1080px; height: 24px; background: linear-gradient(#d3d7df, #9aa0ac); clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%); border-radius: 0 0 12px 12px; box-shadow: inset 0 3px 0 #6d7380; }
+.pc-body.team-only { grid-template-columns: 1fr; }

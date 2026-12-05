@@ -28,7 +28,7 @@ import { GoHome, Meeting, Arrive } from './Work';
 import { GOAL_TEXT } from './meetScript';
 import PetCard from './PetCard';
 import { tierOf } from './pet';
-import { ACTS, ActSheet, CalendarCard, HomePc, FridgeCard, HomeTimer, workoutDaysIn, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
+import { ACTS, ActSheet, CalendarCard, FridgeCard, HomeTimer, workoutDaysIn, SleepCard, actButton, fmtHM, homeStatus, homeXp, isAct, nightNow, RESTED_H } from './Home';
 
 const A = `${import.meta.env.BASE_URL}assets/`;
 const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -365,7 +365,10 @@ export default function App() {
           pose: showerUntil ? SHOWER_POSE : toiletUntil ? TOILET_POSE : s.homeTask?.key === 'workout' ? WORKOUT_POSE : s.sleep ? HOME.acts!.find((a) => a.id === 'bed')!.seat! : null, towel, steam: !!showerUntil, dark: !!s.sleep && !s.sleep.nap, food: eating?.food ?? null, pet: s.pet, petWear: s.petWear, petFollow: tierOf(s.petLove) >= 3, petBedside: tierOf(s.petLove) >= 4, petHeart, lamps: s.lamps, clothes: sheet }}
         onAct={onAct} actLabel={actButton} actMenu={actMenu} onTowelOff={() => setTowel(false)} onPet={() => { play('heart_pop', 0.4); setPetOpen(true); }} onPc={noop} editing={false} labels={null} onLabels={noop} playerSheet={showerUntil ? showerSheet : towel ? towelSheet : sheet} tour={null} onTourArrive={noop} clockScale={1} />}
       {s.phase === 'house' && seated && <div className="home-desk"><DeskView s={s} sheet={sheet} up={up} where="home" mode={s.homeTask ? 'still' : 'desk'} typing={!!s.homeTask} openPc={() => setHomePc(true)} leave={() => setSeated(false)} /></div>}
-      {s.phase === 'house' && seated && homePc && <HomePc packs={piggyToday(s.blind).ready} close={() => setHomePc(false)} open={(w) => { setHomePc(false); if (w === 'shop' || w === 'blind') setShop(w); else if (w === 'cal') setCalOpen(true); else setActOpen(w); }} />}
+      {s.phase === 'house' && seated && homePc && <Computer s={s} name={name} close={() => setHomePc(false)} take={noop} openShop={(t) => setShop(t)} upChat={up}
+        openMail={(note, opened) => { if (note.kind === 'recap') { if (!opened) up({ notes: s.notes.filter((x) => x.id !== note.id), mailbox: [note, ...s.mailbox].slice(0, 40) }); setWeek({ start: new Date(note.week).getTime() }); } else setMail({ note, opened }); }}
+        openMeet={() => homeSay(t('That one is at the office. Go when it opens.', '这个要到公司才能去，等公司开门吧。'))}
+        home={{ study: () => { setHomePc(false); setActOpen('study'); }, read: () => { setHomePc(false); setActOpen('read'); }, cal: () => setCalOpen(true), studyName: ACTS.study.title, readName: ACTS.read.title }} />}
       {s.phase === 'house' && petOpen && <div className="home-shade" onClick={() => setPetOpen(false)}><PetCard s={s} up={up} tap={() => play('ui_tap', 0.4)} close={() => setPetOpen(false)} heart={() => { play('heart_pop', 0.4); setPetHeart((n) => n + 1); }} /></div>}
       {s.phase === 'house' && fridgeOpen && <div className="home-shade" onClick={() => setFridgeOpen(false)}><FridgeCard s={s} close={() => setFridgeOpen(false)} take={(k) => { play('heart_pop', 0.4); up({ snack: k }); setFridgeOpen(false); homeSay(ZH ? `拿了${treat(k)?.name}，去小圆桌坐下慢慢享用吧。` : `Got the ${treat(k)?.name}. Sit at the table to eat it.`); }} /></div>}
       {s.phase === 'house' && s.sleep && <SleepCard s={s} wake={wake} />}

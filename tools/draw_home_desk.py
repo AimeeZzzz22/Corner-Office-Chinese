@@ -77,7 +77,12 @@ def back():
     fill(d, (233, 175, 303, 175), 'wood')
     for y in (164, 185): fill(d, (262, y, 274, y + 1), 'wood')
     fill(d, (234, 197, 238, 200), 'wood'); fill(d, (298, 197, 302, 200), 'wood')
-    # desk lamp (black, like the one on the home map) on the left
+    return im
+
+# the default home desk lamp (black, like the one on the home map): a desk thing you can move or swap for another lamp.
+# Saved as a full-size picture like the office starter things (public/assets/ob/starter/home_lamp.png); its box is printed.
+def lamp():
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     fill(d, (30, 125, 50, 128), 'lamp'); fill(d, (31, 125, 49, 125), 'lampL')
     fill(d, (39, 104, 40, 125), 'lamp')
     d.line([(40, 104), (46, 98)], fill=C['lamp'], width=2)
@@ -118,7 +123,7 @@ def chair():
 #   1 desk-l, 2 desk-r, 3 upper-l (windowsill), 4 upper-r (windowsill), 5 shelf-lt, 7 shelf-rt
 def surfaces():
     im = Image.new('RGB', (W, H), (0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rectangle((58, 113, 133, 146), fill=(1, 0, 0))
+    d.rectangle((16, 113, 133, 146), fill=(1, 0, 0))
     d.rectangle((190, 113, 252, 146), fill=(2, 0, 0))
     d.rectangle((107, 80, 135, 86), fill=(3, 0, 0))
     d.rectangle((186, 80, 213, 86), fill=(4, 0, 0))
@@ -129,5 +134,6 @@ def surfaces():
 up = lambda im: im.resize((W * K, H * K), Image.NEAREST)
 up(back()).save(os.path.join(OUT, 'back.png'))
 lp = up(laptop()); bb = lp.getbbox(); lp.crop(bb).save(os.path.join(OUT, 'laptop.png')); print('laptop at', bb[:2])
+lm = up(lamp()); lm.save(os.path.join(OUT, '..', 'starter', 'home_lamp.png')); print('lamp box', lm.getbbox())
 up(chair()).save(os.path.join(OUT, 'front.png'))
 up(surfaces()).save(os.path.join(OUT, 'surfaces.png'))
